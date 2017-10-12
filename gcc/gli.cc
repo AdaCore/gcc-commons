@@ -83,6 +83,8 @@ gli_open (const char *main_file)
       fprintf (f, "P\n");
       fprintf (f, "R\n");
       fprintf (f, "U %s %s\n", file_name, file_name);
+      if (flag_preserve_control_flow)
+        fprintf (f, "A -fpreserve-control-flow\n");
       if (debug_info_level >= DINFO_LEVEL_NORMAL)
         fprintf (f, "A -g\n");
       fprintf (f, "\n");
