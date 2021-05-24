@@ -1293,41 +1293,17 @@ aarch64*-*-linux*)
 	done
 	TM_MULTILIB_CONFIG=`echo $TM_MULTILIB_CONFIG | sed 's/^,//'`
 	;;
-aarch64*-*-gnu*)
-        tm_file="${tm_file} elfos.h gnu-user.h gnu.h glibc-stdint.h"
-        tm_file="${tm_file} aarch64/aarch64-elf.h aarch64/aarch64-errata.h aarch64/aarch64-gnu.h"
-        tmake_file="${tmake_file} aarch64/t-aarch64"
-        tm_defines="${tm_defines}  TARGET_DEFAULT_ASYNC_UNWIND_TABLES=1"
-	;;
-aarch64-*-mingw*)
-	tm_file="${tm_file} aarch64/aarch64-abi-ms.h"
-	tm_file="${tm_file} aarch64/aarch64-coff.h"
-	tm_file="${tm_file} aarch64/cygming.h"
-	tm_file="${tm_file} mingw/mingw32.h"
-	tm_file="${tm_file} mingw/mingw-stdint.h"
-	tm_file="${tm_file} mingw/winnt.h"
-	tm_file="${tm_file} mingw/winnt-dll.h"
-	tmake_file="${tmake_file} aarch64/t-aarch64"
-	target_gtfiles="$target_gtfiles \$(srcdir)/config/mingw/winnt.cc"
-	target_gtfiles="$target_gtfiles \$(srcdir)/config/mingw/winnt-dll.cc"
-	extra_options="${extra_options} mingw/cygming.opt mingw/mingw.opt"
-	extra_objs="${extra_objs} winnt.o winnt-dll.o"
-	c_target_objs="${c_target_objs} msformat-c.o"
-	cxx_target_objs="${cxx_target_objs} msformat-c.o"
-	d_target_objs="${d_target_objs} winnt-d.o"
-	tmake_file="${tmake_file} mingw/t-cygming"
-	case ${enable_threads} in
-	  "" | yes | win32)
-	    thread_file='win32'
-	    ;;
-	  posix)
-	    thread_file='posix'
-	    ;;
-	esac
-	default_use_cxa_atexit=yes
-	user_headers_inc_next_post="${user_headers_inc_next_post} float.h"
-	tm_defines="${tm_defines} TARGET_AARCH64_MS_ABI=1"
-	;;
+aarch64*-*-nto-qnx*)
+	tm_file="${tm_file} elfos.h gnu-user.h nto.h nto-stdint.h"
+	tm_file="${tm_file} aarch64/aarch64-elf.h aarch64/aarch64-nto.h"
+	tmake_file="${tmake_file} aarch64/t-aarch64 aarch64/t-aarch64-nto"
+	tmake_file="${tmake_file} t-slibgcc t-nto"
+	target_has_targetcm=yes
+	c_target_objs="${c_target_objs} nto-c.o"
+	cxx_target_objs="${cxx_target_objs} nto-c.o"
+	extra_headers="${extra_headers} ../nto-predef.h"
+	use_gcc_stdint=wrap
+        ;;
 aarch64*-wrs-vxworks*)
         tm_file="${tm_file} elfos.h aarch64/aarch64-elf.h"
         tm_file="${tm_file} vx-common.h vxworks.h aarch64/aarch64-vxworks.h"
