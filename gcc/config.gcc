@@ -1321,6 +1321,17 @@ aarch64*-*-lynx*)
 	# thread_file=lynx
 	use_gcc_stdint=wrap
 	;;
+aarch64*-*-nto-qnx*)
+        tm_file="${tm_file} elfos.h gnu-user.h nto.h nto-stdint.h"
+        tm_file="${tm_file} aarch64/aarch64-elf.h aarch64/aarch64-nto.h"
+        tmake_file="${tmake_file} aarch64/t-aarch64 aarch64/t-aarch64-nto"
+	tmake_file="${tmake_file} t-slibgcc t-nto"
+	target_has_targetcm=yes
+	c_target_objs="${c_target_objs} nto-c.o"
+	cxx_target_objs="${cxx_target_objs} nto-c.o"
+	extra_headers="${extra_headers} ../nto-predef.h"
+	use_gcc_stdint=wrap
+        ;;
 aarch64*-wrs-vxworks*)
         tm_file="${tm_file} elfos.h aarch64/aarch64-elf.h"
         tm_file="${tm_file} vx-common.h vxworks.h aarch64/aarch64-vxworks.h"

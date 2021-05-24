@@ -338,6 +338,10 @@ case ${host} in
       ;;
   esac
   ;;
+*-*-qnx*)
+  tmake_file="$tmake_file t-libgcc-pic t-eh-dw2-dip"
+  extra_parts="crtbegin.o crtend.o"
+  ;;
 *-*-rtems*)
   tmake_file="$tmake_file t-rtems"
   extra_parts="crtbegin.o crtend.o"
@@ -475,6 +479,14 @@ aarch64*-*-lynx*)
 	tmake_file="${tmake_file} ${cpu_type}/t-lse t-slibgcc-libgcc"
 	tmake_file="${tmake_file} ${cpu_type}/t-softfp t-softfp t-crtfm"
 	;;
+aarch64*-*-nto-qnx*)
+        tmake_file="${tmake_file} ${cpu_type}/t-aarch64 ${cpu_type}/t-nto"
+        tmake_file="${tmake_file} ${cpu_type}/t-softfp t-softfp t-crtfm"
+        tmake_file="${tmake_file} ${cpu_type}/t-lse"
+        tmake_file="${tmake_file} t-crtstuff-pic t-slibgcc t-slibgcc-libgcc"
+        tmake_file="${tmake_file} t-slibgcc-gld-nover"
+	md_unwind_header=aarch64/aarch64-unwind.h
+        ;;
 aarch64*-*-vxworks7*)
 	extra_parts="$extra_parts crtfastmath.o"
 	md_unwind_header=aarch64/aarch64-unwind.h

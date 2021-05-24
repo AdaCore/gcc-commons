@@ -19,6 +19,7 @@ case $machine in
     powerpc-*-rtems*   | \
     powerpcle-*-eabisim* | \
     powerpcle-*-eabi* | \
+    *-*-nto-qnx* | \
     *-*-vxworks7* | \
     *-musl* )
 	#  IF there is no include fixing,
