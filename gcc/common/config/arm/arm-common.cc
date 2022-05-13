@@ -55,6 +55,12 @@ arm_except_unwind_info (struct gcc_options *opts)
     return UI_SJLJ;
 #endif
 
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
+    return UI_SJLJ;
+#endif
+
   /* If not using ARM EABI unwind tables... */
   if (ARM_UNWIND_INFO)
     {

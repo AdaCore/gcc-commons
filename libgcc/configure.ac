@@ -266,6 +266,22 @@ GCC_CHECK_UNWIND_GETIPINFO
 # Check if the compiler is configured for setjmp/longjmp exceptions.
 GCC_CHECK_SJLJ_EXCEPTIONS
 
+# Check if the compiler is configured with dual exceptions.
+AC_CACHE_CHECK([whether the compiler is configured for dual exceptions],
+  libgcc_cv_dual_exceptions,
+  [libgcc_cv_dual_exceptions=no
+   echo 'int i;' > conftest.c
+   if AC_TRY_COMMAND(${CC-cc} -S conftest.c -o conftest.s -fsjlj 1>&AS_MESSAGE_LOG_FD); then
+     libgcc_cv_dual_exceptions=yes
+   fi
+   rm -f conftest.*])
+if test "$libgcc_cv_dual_exceptions" = yes; then
+  dual_eh="sjlj"
+else
+  dual_eh=
+fi
+AC_SUBST(dual_eh)
+
 GCC_CET_FLAGS(CET_FLAGS)
 AC_SUBST(CET_FLAGS)
 

@@ -49,6 +49,12 @@ c6x_except_unwind_info (struct gcc_options *opts ATTRIBUTE_UNUSED)
     return UI_SJLJ;
 #endif
 
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
+    return UI_SJLJ;
+#endif
+
   return UI_TARGET;
 }
 

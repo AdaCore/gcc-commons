@@ -13,6 +13,19 @@ ifeq ($(suffix $o),.c)
 $(base)$(objext): $o
 	$(gcc_compile) $(c_flags-$<) -c $< $(vis_hide)
 
+ifneq ($(dual_eh),)
+
+dual-c_flags-$o := $(c_flags-$o)
+
+# The alternate EH scheme very likely requires a frame pointer for backtraces.
+ifneq ($(findstring unwind,$(base)),)
+dual-c_flags-$o += -fno-omit-frame-pointer -fcf-protection=none
+endif
+
+$(dual_eh)/$(base)$(objext): $o $(dual_eh)
+	$(gcc_compile) $(dual-c_flags-$<) -f$(dual_eh) -c $< $(vis_hide)
+endif
+
 $(base)_s$(objext): $o
 	$(gcc_s_compile) $(c_flags-$<) -c $<
 
@@ -34,5 +47,18 @@ $(base).vis: $(base)_s$(objext)
 
 $(base)_s$(objext): $o
 	$(gcc_s_compile) -c $(as_flags-$<) $<
+
+ifneq ($(dual_eh),)
+
+$(dual_eh)/$(base)$(objext): $o $(dual_eh)/$(base).vis
+	$(gcc_compile) -c $(as_flags-$<) -f$(dual_eh) -include $*.vis $<
+
+$(dual_eh)/$(base).vis: $(dual_eh)/$(base)_s$(objext)
+	$(gen-hide-list)
+
+$(dual_eh)/$(base)_s$(objext): $o $(dual_eh)
+	$(gcc_s_compile) -c $(as_flags-$<) -f$(dual_eh) $<
+
+endif
 
 endif
