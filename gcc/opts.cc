@@ -3219,6 +3219,12 @@ common_handle_option (struct gcc_options *opts,
       opts->x_flag_sched_stalled_insns_dep = value;
       break;
 
+    case OPT_fsjlj:
+#ifndef CONFIG_DUAL_EXCEPTIONS
+      error ("-fsjlj is available only with --enable-dual-exceptions");
+#endif
+      break;
+
     case OPT_fstack_check_:
       if (!strcmp (arg, "no"))
 	opts->x_flag_stack_check = NO_STACK_CHECK;

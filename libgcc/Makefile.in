@@ -864,6 +864,8 @@ ifeq ($(enable_shared),yes)
 libgcc-s-objects += $(addsuffix _s$(objext),$(basename $(notdir $(LIB2ADD))))
 endif
 
+dual_eh = @dual_eh@
+
 # Build LIB2ADDEH, LIB2ADDEHSTATIC, and LIB2ADDEHSHARED.  If we don't have
 # libgcc_eh.a, only LIB2ADDEH matters.  If we do, only LIB2ADDEHSTATIC and
 # LIB2ADDEHSHARED matter.  (Usually all three are identical.)
@@ -871,6 +873,10 @@ endif
 c_flags := -fexceptions
 
 ifeq ($(enable_shared),yes)
+
+ifneq ($(dual_eh),)
+dual-libgcc-eh-objects := $(libgcc-eh-objects) $(addprefix $(dual_eh)/,$(addsuffix $(objext),$(basename $(notdir $(LIB2ADDEHSTATIC)))))
+endif
 
 libgcc-eh-objects += $(addsuffix $(objext),$(basename $(notdir $(LIB2ADDEHSTATIC))))
 libgcc-s-objects += $(addsuffix _s$(objext),$(basename $(notdir $(LIB2ADDEHSHARED))))
@@ -881,7 +887,12 @@ iter-items := $(sort $(LIB2ADDEHSTATIC) $(LIB2ADDEHSHARED))
 else
 # Not shared.  LIB2ADDEH are added to libgcc.a.
 
+ifneq ($(dual_eh),)
+dual-libgcc-eh-objects := $(libgcc-eh-objects) $(addprefix $(dual_eh)/,$(addsuffix $(objext),$(basename $(notdir $(LIB2ADDEH)))))
+libgcc-eh-objects += $(addsuffix $(objext),$(basename $(notdir $(LIB2ADDEH))))
+else
 libgcc-objects += $(addsuffix $(objext),$(basename $(notdir $(LIB2ADDEH))))
+endif
 
 iter-items := $(LIB2ADDEH)
 -include $(iterator)
@@ -947,8 +958,16 @@ libgcc.a: $(libgcc-objects)
 libgcov.a: $(libgcov-objects)
 libunwind.a: $(libunwind-objects)
 libgcc_eh.a: $(libgcc-eh-objects)
+ifneq ($(dual_eh),)
+$(dual_eh)/libgcc_eh.a: $(dual_eh) $(dual-libgcc-eh-objects)
+$(dual_eh):
+	-mkdir $@
+
+libgcc.a libgcov.a libunwind.a libgcc_eh.a $(dual_eh)/libgcc_eh.a:
+else
 
 libgcc.a libgcov.a libunwind.a libgcc_eh.a:
+endif
 	-rm -f $@
 
 	objects="$(objects)";					\
@@ -965,6 +984,10 @@ libgcc.a libgcov.a libunwind.a libgcc_eh.a:
 all: libgcc.a
 ifeq ($(enable_gcov),yes)
 all: libgcov.a
+endif
+
+ifneq ($(dual_eh),)
+all: libgcc_eh.a $(dual_eh)/libgcc_eh.a
 endif
 
 ifneq ($(LIBUNWIND),)
@@ -1119,7 +1142,7 @@ libgcc-extra-parts: $(EXTRA_PARTS)
 
 all: $(extra-parts)
 
-$(libgcc-objects) $(libgcc-s-objects) $(libgcc-eh-objects) \
+$(libgcc-objects) $(libgcc-s-objects) $(libgcc-eh-objects) $(dual-libgcc-eh-objects) \
 	$(libgcov-objects) \
 	$(libunwind-objects) $(libunwind-s-objects) \
 	$(EXTRA_PARTS): $(LIBGCC_LINKS) libgcc_tm.h
@@ -1191,6 +1214,16 @@ install-leaf: $(install-shared) $(install-libunwind)
 	$(INSTALL_DATA) libgcc.a $(DESTDIR)$(inst_libdir)/
 	chmod 644 $(DESTDIR)$(inst_libdir)/libgcc.a
 	$(RANLIB) $(DESTDIR)$(inst_libdir)/libgcc.a
+
+ifneq ($(dual_eh),)
+	$(INSTALL_DATA) libgcc_eh.a $(DESTDIR)$(inst_libdir)/
+	chmod 644 $(DESTDIR)$(inst_libdir)/libgcc_eh.a
+	$(RANLIB) $(DESTDIR)$(inst_libdir)/libgcc_eh.a
+	$(INSTALL_DATA) $(dual_eh)/libgcc_eh.a $(DESTDIR)$(inst_libdir)/libgcc_$(dual_eh).a
+	chmod 644 $(DESTDIR)$(inst_libdir)/libgcc_$(dual_eh).a
+	$(RANLIB) $(DESTDIR)$(inst_libdir)/libgcc_$(dual_eh).a
+endif
+
 ifeq ($(enable_gcov),yes)
 	$(INSTALL_DATA) libgcov.a $(DESTDIR)$(inst_libdir)/
 	chmod 644 $(DESTDIR)$(inst_libdir)/libgcov.a

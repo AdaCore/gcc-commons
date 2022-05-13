@@ -748,7 +748,7 @@ Objective-C and Objective-C++ Dialects}.
 @gccoptlist{-fcall-saved-@var{reg}  -fcall-used-@var{reg}
 -ffixed-@var{reg}  -fexceptions
 -fnon-call-exceptions  -fdelete-dead-exceptions  -funwind-tables
--fasynchronous-unwind-tables
+-fasynchronous-unwind-tables -fsjlj
 -fno-gnu-unique
 -finhibit-size-directive  -fcommon  -fno-ident
 -fpcc-struct-return  -fpic  -fPIC  -fpie  -fPIE  -fno-plt
@@ -19771,6 +19771,12 @@ symbol.  But this causes @code{dlclose} to be ignored for affected
 DSOs; if your program relies on reinitialization of a DSO via
 @code{dlclose} and @code{dlopen}, you can use
 @option{-fno-gnu-unique}.
+
+@opindex fsjlj
+@item -fsjlj
+Use setjmp/longjmp exception instead of native exception handling.  The
+compiler must have been configured with dual exceptions support for this
+option to be available (@option{--enable-dual-exceptions}).
 
 @opindex fpcc-struct-return
 @item -fpcc-struct-return

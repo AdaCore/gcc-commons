@@ -81,6 +81,12 @@ ia64_except_unwind_info (struct gcc_options *opts)
     return UI_SJLJ;
 #endif
 
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
+    return UI_SJLJ;
+#endif
+
   /* For simplicity elsewhere in this file, indicate that all unwind
      info is disabled if we're not emitting unwind tables.  */
   if (!opts->x_flag_exceptions && !opts->x_flag_unwind_tables)

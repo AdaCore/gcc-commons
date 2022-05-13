@@ -2949,7 +2949,11 @@ switch_to_exception_section (const char * ARG_UNUSED (fnname))
 {
   section *s;
 
-  if (exception_section)
+  /* Do not use target-specific assembler directives for SJLJ exceptions.  */
+  if (exception_section
+      && !(targetm_common.have_named_sections
+	   && SECTION_STYLE (exception_section) == SECTION_UNNAMED
+	   && targetm_common.except_unwind_info (&global_options) == UI_SJLJ))
     s = exception_section;
   else
     {
