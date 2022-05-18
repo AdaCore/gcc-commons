@@ -1,5 +1,5 @@
 /* { dg-do compile { target { ia32 && fstack_protector } } } */
-/* { dg-options "-O2 -mincoming-stack-boundary=2 -fstack-protector-all" } */
+/* { dg-options "-O2 -mincoming-stack-boundary=2 -mno-accumulate-outgoing-args -fstack-protector-all" } */
 
 #include <stdarg.h>
 
