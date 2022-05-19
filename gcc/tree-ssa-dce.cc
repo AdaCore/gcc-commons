@@ -121,7 +121,7 @@ static int *bb_postorder;
 static inline bool
 keep_all_vdefs_p ()
 {
-  return optimize_debug;
+  return !optimize || optimize_debug;
 }
 
 /* If STMT is not already marked necessary, mark it, and add it to the
@@ -200,6 +200,8 @@ mark_operand_necessary (tree op)
 static void
 mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 {
+  tree lhs = NULL_TREE;
+
   /* Statements that are implicitly live.  Most function calls, asm
      and return statements are required.  Labels and GIMPLE_BIND nodes
      are kept because they are control flow, and we have no way of
@@ -230,8 +232,7 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	  }
 
 	tree callee = gimple_call_fndecl (stmt);
-	if (callee != NULL_TREE
-	    && fndecl_built_in_p (callee, BUILT_IN_NORMAL))
+	if (callee && fndecl_built_in_p (callee, BUILT_IN_NORMAL))
 	  switch (DECL_FUNCTION_CODE (callee))
 	    {
 	    case BUILT_IN_MALLOC:
@@ -241,9 +242,11 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	    case BUILT_IN_STRDUP:
 	    case BUILT_IN_STRNDUP:
 	    case BUILT_IN_GOMP_ALLOC:
-	      return;
-
-	    default:;
+	      if (optimize)
+		return;
+	      /* Fall through.  */
+	    default:
+	      break;
 	    }
 
 	if (callee != NULL_TREE
@@ -262,6 +265,7 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	    mark_stmt_necessary (stmt, true);
 	    return;
 	  }
+	lhs = gimple_call_lhs (stmt);
 	break;
       }
 
@@ -297,15 +301,15 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	 not necessary in aggressive mode.  */
       if (gimple_clobber_p (stmt) && !zero_ssa_operands (stmt, SSA_OP_USE))
 	return;
+      lhs = gimple_assign_lhs (stmt);
       break;
 
     default:
       break;
     }
 
-  /* If the statement has volatile operands, it needs to be preserved.
-     Same for statements that can alter control flow in unpredictable
-     ways.  */
+  /* If the statement has volatile operands, it needs to be preserved.  Same
+     for statements that can alter control flow in unpredictable ways.  */
   if (gimple_has_side_effects (stmt) || is_ctrl_altering_stmt (stmt))
     {
       mark_stmt_necessary (stmt, true);
@@ -329,7 +333,16 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
       return;
     }
 
-  return;
+  /* If not optimizing, assignments to user variables need to be preserved.  */
+  if (!optimize
+      && lhs
+      && TREE_CODE (lhs) == SSA_NAME
+      && SSA_NAME_VAR (lhs)
+      && !DECL_IGNORED_P (SSA_NAME_VAR (lhs)))
+    {
+      mark_stmt_necessary (stmt, true);
+      return;
+    }
 }
 
 
@@ -1434,6 +1447,10 @@ eliminate_unnecessary_stmts (bool aggressive)
 	      if (name
 		  && TREE_CODE (name) == SSA_NAME
 		  && !bitmap_bit_p (processed, SSA_NAME_VERSION (name))
+		  /* Avoid doing so for user variables if not optimizing.  */
+		  && (optimize
+		      || !SSA_NAME_VAR (name)
+		      || DECL_IGNORED_P (SSA_NAME_VAR (name)))
 		  /* Avoid doing so for allocation calls which we
 		     did not mark as necessary, it will confuse the
 		     special logic we apply to malloc/free pair removal.  */
@@ -2058,6 +2075,43 @@ gimple_opt_pass *
 make_pass_dce (gcc::context *ctxt)
 {
   return new pass_dce (ctxt);
+}
+
+namespace {
+
+const pass_data pass_data_dce_O0 =
+{
+  GIMPLE_PASS, /* type */
+  "dce0", /* name */
+  OPTGROUP_NONE, /* optinfo_flags */
+  TV_TREE_DCE, /* tv_id */
+  ( PROP_cfg | PROP_ssa ), /* properties_required */
+  0, /* properties_provided */
+  0, /* properties_destroyed */
+  0, /* todo_flags_start */
+  0, /* todo_flags_finish */
+};
+
+class pass_dce_O0 : public gimple_opt_pass
+{
+public:
+  pass_dce_O0 (gcc::context *ctxt)
+    : gimple_opt_pass (pass_data_dce_O0, ctxt)
+  {}
+
+  /* opt_pass methods: */
+  opt_pass * clone () { return new pass_dce_O0 (m_ctxt); }
+  virtual bool gate (function *) { return !optimize && flag_tree_dce != 0; }
+  virtual unsigned int execute (function *) { return tree_ssa_dce (); }
+
+}; // class pass_dce_O0
+
+} // anon namespace
+
+gimple_opt_pass *
+make_pass_dce_O0 (gcc::context *ctxt)
+{
+  return new pass_dce_O0 (ctxt);
 }
 
 namespace {
