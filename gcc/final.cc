@@ -140,7 +140,7 @@ static int override_columnnum;
 static int override_discriminator;
 
 /* Whether to force emission of a line note before the next insn.  */
-static bool force_source_line = false;
+static bool force_source_line;
 
 extern const int length_unit_log; /* This is defined in insn-attrtab.cc.  */
 
@@ -1484,6 +1484,26 @@ change_scope (rtx_insn *orig_insn, tree s1, tree s2)
     }
 }
 
+/* Return true if the source line of INSN is in the body.  */
+
+static bool
+source_line_in_body (rtx_insn *insn)
+{
+  /* Skip lexical blocks and EH region markers, if any.  */
+  while (NOTE_P (insn)
+	 && (NOTE_KIND (insn) == NOTE_INSN_BLOCK_BEG
+	     || NOTE_KIND (insn) == NOTE_INSN_EH_REGION_BEG))
+    insn = NEXT_INSN (insn);
+
+  if (!INSN_P (insn))
+    return false;
+
+  if (LOCATION_LOCUS (INSN_LOCATION (insn)) == cfun->function_end_locus)
+    return false;
+
+  return true;
+}
+
 /* Rebuild all the NOTE_INSN_BLOCK_BEG and NOTE_INSN_BLOCK_END notes based
    on the scope tree and the newly reordered instructions.  */
 
@@ -1704,6 +1724,8 @@ final_start_function_1 (rtx_insn **firstp, FILE *file, int *seen,
       while (in_initial_view_p (first));
       *firstp = first;
     }
+
+  force_source_line = false;
 
   if (!DECL_IGNORED_P (current_function_decl))
     debug_hooks->begin_prologue (last_linenum, last_columnnum,
@@ -2259,7 +2281,10 @@ final_scan_insn_1 (rtx_insn *insn, FILE *file, int optimize_p ATTRIBUTE_UNUSED,
 	  if ((*seen & (SEEN_EMITTED | SEEN_NOTE)) == SEEN_NOTE)
 	    {
 	      *seen |= SEEN_EMITTED;
-	      force_source_line = true;
+	      /* Do not force a source line if there will be one emitted for
+		 the body of the function by a subsequent instruction.  */
+	      if (!source_line_in_body (NEXT_INSN (insn)))
+		force_source_line = true;
 	    }
 	  else
 	    *seen |= SEEN_NOTE;
@@ -2295,7 +2320,10 @@ final_scan_insn_1 (rtx_insn *insn, FILE *file, int optimize_p ATTRIBUTE_UNUSED,
 	  if ((*seen & (SEEN_EMITTED | SEEN_NOTE)) == SEEN_NOTE)
 	    {
 	      *seen |= SEEN_EMITTED;
-	      force_source_line = true;
+	      /* Do not force a source line if there will be one emitted for
+		 the body of the function by a subsequent instruction.  */
+	      if (!source_line_in_body (NEXT_INSN (insn)))
+		force_source_line = true;
 	    }
 	  else
 	    *seen |= SEEN_NOTE;
