@@ -198,7 +198,7 @@ lto_varpool_replace_node (varpool_node *vnode,
 
 static int
 warn_type_compatibility_p (tree prevailing_type, tree type,
-			   bool common_or_extern)
+			   bool common_or_extern, bool for_profile = false)
 {
   int lev = 0;
   bool odr_p = odr_or_derived_type_p (prevailing_type)
@@ -219,7 +219,7 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
       if (TREE_CODE (type) != TREE_CODE (prevailing_type))
 	lev |= 1;
       lev |= warn_type_compatibility_p (TREE_TYPE (prevailing_type),
-					TREE_TYPE (type), false);
+					TREE_TYPE (type), false, true);
       if (TREE_CODE (type) == METHOD_TYPE
 	  && TREE_CODE (prevailing_type) == METHOD_TYPE)
 	lev |= warn_type_compatibility_p (TYPE_METHOD_BASETYPE (prevailing_type),
@@ -243,17 +243,19 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 		&& common_or_extern)
 	      lev |= warn_type_compatibility_p
 		       (TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm1))),
-			TREE_VALUE (parm2), false);
+			TREE_VALUE (parm2), false, true);
 	    else if (TREE_CODE (TREE_VALUE (parm2)) == UNION_TYPE
 		     && TYPE_TRANSPARENT_AGGR (TREE_VALUE (parm2))
 		     && TREE_CODE (TREE_VALUE (parm1)) != UNION_TYPE
 		     && common_or_extern)
 	      lev |= warn_type_compatibility_p
 		       (TREE_VALUE (parm1),
-			TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm2))), false);
+			TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm2))),
+			false, true);
 	    else
 	      lev |= warn_type_compatibility_p (TREE_VALUE (parm1),
-						TREE_VALUE (parm2), false);
+						TREE_VALUE (parm2),
+						false, true);
 	  if (parm1 || parm2)
 	    lev |= odr_p ? 3 : 1;
 	}
@@ -313,7 +315,12 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 	  if ((!POINTER_TYPE_P (t1) || !POINTER_TYPE_P (t2))
 	      || (set1 != TYPE_ALIAS_SET (ptr_type_node)
 		  && set2 != TYPE_ALIAS_SET (ptr_type_node)))
-	    lev |= 5;
+	    {
+	      if (flag_strict_aliasing)
+		lev |= 5;
+	      else if (for_profile)
+		lev |= 1;
+	    }
 	}
     }
 
