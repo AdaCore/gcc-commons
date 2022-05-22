@@ -1159,6 +1159,8 @@ eliminate_partially_redundant_load (basic_block bb, rtx_insn *insn,
   threshold
     = (param_gcse_after_reload_critical_fraction
        * critical_count.to_gcov_type ());
+  if (threshold < critical_count.to_gcov_type ())
+    threshold = profile_count::max_count;
 #endif
 
   if (ok_count.to_gcov_type () < threshold)
