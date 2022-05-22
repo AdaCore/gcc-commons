@@ -9,4 +9,4 @@ begin
   Print ("problem detected", "level 1");
 end;
 
--- { dg-final { scan-tree-dump "1 stores to replace old one of 6 stores" "store-merging" } }
+-- { dg-final { scan-tree-dump "Static store to replace sequence of 6 stores" "store-merging" } }
