@@ -2640,6 +2640,49 @@ insert_clobbers_for_var (gimple_stmt_iterator i, tree var)
   delete visited;
 }
 
+struct store_count
+{
+  unsigned int number;
+  unsigned HOST_WIDE_INT length;
+};
+
+/* Count the number and the total length of string stores based on ADDR.  */
+
+static struct store_count
+count_string_stores (tree addr)
+{
+  struct store_count sc = { 0, 0 };
+  struct imm_use_iterator iter;
+  gimple *stmt;
+
+  FOR_EACH_IMM_USE_STMT (stmt, iter, addr)
+    {
+      if (!gimple_assign_single_p (stmt))
+	continue;
+
+      tree rhs = gimple_assign_rhs1 (stmt);
+
+      /* This is a store directly based on ADDR.  */
+      if (gimple_store_p (stmt) && TREE_CODE (rhs) == STRING_CST)
+	{
+	  sc.number += 1;
+	  sc.length += tree_to_uhwi (TYPE_SIZE_UNIT (TREE_TYPE (rhs)));
+	}
+
+      /* Look for stores based on ADDR after offsetting.  */
+      else if (TREE_CODE (gimple_assign_lhs (stmt)) == SSA_NAME
+	       && TREE_CODE (rhs) == ADDR_EXPR)
+	{
+	  const struct store_count addend
+	    = count_string_stores (gimple_assign_lhs (stmt));
+	  sc.number += addend.number;
+	  sc.length += addend.length;
+	}
+    }
+
+  return sc;
+}
+
 /* Detects a __builtin_alloca_with_align with constant size argument.  Declares
    fixed-size array and returns the address, if found, otherwise returns
    NULL_TREE.  */
@@ -2675,6 +2718,14 @@ fold_builtin_alloca_with_align (gimple *stmt)
     threshold /= 10;
   if (size > threshold)
     return NULL_TREE;
+
+  /* Do not fold large string concatenations that could be done statically.  */
+  if (cfun->after_inlining)
+    {
+      const struct store_count sc = count_string_stores (lhs);
+      if (sc.number > 1 && sc.length > MOVE_MAX)
+	return NULL_TREE;
+    }
 
   /* We have to be able to move points-to info.  We used to assert
      that we can but IPA PTA might end up with two UIDs here

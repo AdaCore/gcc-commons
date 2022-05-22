@@ -148,6 +148,7 @@
 #include "fold-const.h"
 #include "tree-pass.h"
 #include "ssa.h"
+#include "cgraph.h"
 #include "gimple-pretty-print.h"
 #include "alias.h"
 #include "fold-const.h"
@@ -156,6 +157,8 @@
 #include "gimple-iterator.h"
 #include "gimplify.h"
 #include "gimple-fold.h"
+#include "tree-ssa-propagate.h"
+#include "tree-dfa.h"
 #include "stor-layout.h"
 #include "timevar.h"
 #include "cfganal.h"
@@ -4150,6 +4153,68 @@ invert_op (split_store *split_store, int idx, tree int_type, tree &mask)
   return BIT_XOR_EXPR;
 }
 
+/* Try to promote the store of SRC, which must be a STRING_CST, to DEST and
+   return true on success.  FIRST_STORE is the first original store of the
+   group of stores for DEST and VDEF is the virtual operand of the last.  */
+
+static bool
+promote_dest_to_static (tree dest, tree src, gimple *first_store, tree vdef)
+{
+  tree addr = TREE_OPERAND (dest, 0);
+  if (TREE_CODE (addr) != SSA_NAME)
+    return false;
+
+  /* DEST must be local memory obtained by means of alloca...  */
+  gimple *def_stmt = SSA_NAME_DEF_STMT (addr);
+  if (!(def_stmt
+	&& (gimple_call_builtin_p (def_stmt, BUILT_IN_ALLOCA_WITH_ALIGN)
+	    || gimple_call_builtin_p (def_stmt,
+				      BUILT_IN_ALLOCA_WITH_ALIGN_AND_MAX))))
+    return false;
+
+  /* ...and whose size is equal to the length of the string.  */
+  gcc_assert (TREE_CODE (src) == STRING_CST);
+  if (!tree_int_cst_equal (gimple_call_arg (def_stmt, 0),
+			   TYPE_SIZE_UNIT (TREE_TYPE (src))))
+    return false;
+
+  /* The first original store must be the first statement after alloca.  */
+  gimple_stmt_iterator gsi = gsi_for_stmt (def_stmt);
+  gsi_next_nondebug (&gsi);
+  if (gsi_stmt (gsi) != first_store)
+    return false;
+
+  /* Create the new variable in static memory.  */
+  tree var = build_decl (gimple_location (def_stmt), VAR_DECL,
+			 create_tmp_var_name ("S"), TREE_TYPE (dest));
+  DECL_ARTIFICIAL (var) = 1;
+  DECL_IGNORED_P (var) = 1;
+  TREE_READONLY (var) = 1;
+  TREE_STATIC (var) = 1;
+  TREE_USED (var) = 1;
+  DECL_INITIAL (var) = src;
+  varpool_node::add (var);
+
+  /* Replace alloca with a mere address operation.  */
+  tree vuse = gimple_vuse (def_stmt);
+  gsi = gsi_for_stmt (def_stmt);
+  gimplify_and_update_call_from_tree (&gsi, build_fold_addr_expr (var));
+
+  /* The new statement does not touch memory so the VUSE of the old statement
+     must be propagated into the uses of the VDEF of the last store.  */
+  imm_use_iterator iter;
+  gimple *use_stmt;
+  FOR_EACH_IMM_USE_STMT (use_stmt, iter, vdef)
+    {
+      use_operand_p use_p;
+      FOR_EACH_IMM_USE_ON_STMT (use_p, iter)
+	SET_USE (use_p, vuse);
+      update_stmt (use_stmt);
+    }
+
+  return true;
+}
+
 /* Given a merged store group GROUP output the widened version of it.
    The store chain is against the base object BASE.
    Try store sizes of at most MAX_STORE_BITSIZE bits wide and don't output
@@ -4782,6 +4847,13 @@ imm_store_chain_info::output_merged_store (merged_store_group *group)
 	    }
 	}
 
+      /* Try to promote a string concatenation to static memory.  */
+      if (group->string_concatenation
+	  && promote_dest_to_static (dest, src,
+				     split_store->orig_stores[0]->stmt,
+				     last_vdef))
+	continue;
+
       stmt = gimple_build_assign (dest, src);
       gimple_set_location (stmt, loc);
       gimple_set_vuse (stmt, new_vuse);
@@ -4804,7 +4876,18 @@ imm_store_chain_info::output_merged_store (merged_store_group *group)
   FOR_EACH_VEC_ELT (split_stores, i, split_store)
     delete split_store;
 
-  gcc_assert (seq);
+  if (!seq)
+    {
+      gcc_assert (group->string_concatenation);
+
+      if (dump_file)
+	fprintf (dump_file,
+		 "Static store to replace sequence of %u stores\n",
+		 orig_num_stmts);
+
+      return true;
+    }
+
   if (dump_file)
     {
       fprintf (dump_file,
