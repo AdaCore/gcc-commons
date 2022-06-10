@@ -3947,8 +3947,10 @@ _cpp_lex_direct (cpp_reader *pfile)
   if (pfile->forced_token_location)
     result->src_loc = pfile->forced_token_location;
   else
-    result->src_loc = linemap_position_for_column (pfile->line_table,
-					  CPP_BUF_COLUMN (buffer, buffer->cur));
+    result->src_loc
+      = linemap_position_for_column (pfile->line_table,
+				     pfile->column_offset
+				     + CPP_BUF_COLUMN (buffer, buffer->cur));
 
   switch (c)
     {
@@ -4411,11 +4413,13 @@ _cpp_lex_direct (cpp_reader *pfile)
       tok_range.m_start = result->src_loc;
       tok_range.m_finish
 	= linemap_position_for_column (pfile->line_table,
-				       CPP_BUF_COLUMN (buffer, buffer->cur));
+				       pfile->column_offset
+				       + CPP_BUF_COLUMN (buffer, buffer->cur));
 
       result->src_loc
 	= pfile->line_table->get_or_create_combined_loc (result->src_loc,
 							 tok_range, nullptr, 0);
+      pfile->last_line_slocs[0] = tok_range.m_finish;
     }
 
   return result;
