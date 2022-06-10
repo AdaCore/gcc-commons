@@ -11403,9 +11403,10 @@ fold_binary_loc (location_t loc, enum tree_code code, tree type,
 			     tem);
 	}
 
-      if (TREE_CODE (arg0) == COND_EXPR
-	  || TREE_CODE (arg0) == VEC_COND_EXPR
-	  || COMPARISON_CLASS_P (arg0))
+      if ((TREE_CODE (arg0) == COND_EXPR
+	   || TREE_CODE (arg0) == VEC_COND_EXPR
+	   || COMPARISON_CLASS_P (arg0))
+	  && !flag_preserve_decisions_generic)
 	{
 	  tem = fold_binary_op_with_conditional_arg (loc, code, type, op0, op1,
 						     arg0, arg1,
@@ -11414,9 +11415,10 @@ fold_binary_loc (location_t loc, enum tree_code code, tree type,
 	    return tem;
 	}
 
-      if (TREE_CODE (arg1) == COND_EXPR
-	  || TREE_CODE (arg1) == VEC_COND_EXPR
-	  || COMPARISON_CLASS_P (arg1))
+      if ((TREE_CODE (arg1) == COND_EXPR
+	   || TREE_CODE (arg1) == VEC_COND_EXPR
+	   || COMPARISON_CLASS_P (arg1))
+	  && !flag_preserve_decisions_generic)
 	{
 	  tem = fold_binary_op_with_conditional_arg (loc, code, type, op0, op1,
 						     arg1, arg0,
@@ -13353,7 +13355,8 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
       /* If the second operand is simpler than the third, swap them
 	 since that produces better jump optimization results.  */
       if (truth_value_p (TREE_CODE (arg0))
-	  && tree_swap_operands_p (op1, op2))
+	  && tree_swap_operands_p (op1, op2)
+	  && !flag_preserve_decisions_generic)
 	{
 	  location_t loc0 = expr_location_or (arg0, loc);
 	  /* See if this can be inverted.  If it can't, possibly because
@@ -13504,7 +13507,8 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
       if (integer_zerop (op2)
 	  && truth_value_p (TREE_CODE (arg0))
 	  && truth_value_p (TREE_CODE (arg1))
-	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type)))
+	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type))
+	  && !flag_preserve_decisions_generic)
 	return fold_build2_loc (loc, code == VEC_COND_EXPR ? BIT_AND_EXPR
 							   : TRUTH_ANDIF_EXPR,
 				type, fold_convert_loc (loc, type, arg0), op1);
@@ -13513,7 +13517,8 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
       if (code == VEC_COND_EXPR ? integer_all_onesp (op2) : integer_onep (op2)
 	  && truth_value_p (TREE_CODE (arg0))
 	  && truth_value_p (TREE_CODE (arg1))
-	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type)))
+	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type))
+	  && !flag_preserve_decisions_generic)
 	{
 	  location_t loc0 = expr_location_or (arg0, loc);
 	  /* Only perform transformation if ARG0 is easily inverted.  */
@@ -13530,7 +13535,8 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
       if (integer_zerop (arg1)
 	  && truth_value_p (TREE_CODE (arg0))
 	  && truth_value_p (TREE_CODE (op2))
-	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type)))
+	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type))
+	  && !flag_preserve_decisions_generic)
 	{
 	  location_t loc0 = expr_location_or (arg0, loc);
 	  /* Only perform transformation if ARG0 is easily inverted.  */
@@ -13546,7 +13552,8 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
       if (code == VEC_COND_EXPR ? integer_all_onesp (arg1) : integer_onep (arg1)
 	  && truth_value_p (TREE_CODE (arg0))
 	  && truth_value_p (TREE_CODE (op2))
-	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type)))
+	  && (code == VEC_COND_EXPR || !VECTOR_TYPE_P (type))
+	  && !flag_preserve_decisions_generic)
 	return fold_build2_loc (loc, code == VEC_COND_EXPR
 				     ? BIT_IOR_EXPR : TRUTH_ORIF_EXPR,
 				type, fold_convert_loc (loc, type, arg0), op2);
@@ -14179,7 +14186,7 @@ tree
 fold_build1_loc (location_t loc,
 		 enum tree_code code, tree type, tree op0 MEM_STAT_DECL)
 {
-  tree tem;
+  tree tem = NULL_TREE;
 #ifdef ENABLE_FOLD_CHECKING
   unsigned char checksum_before[16], checksum_after[16];
   struct md5_ctx ctx;
@@ -14191,7 +14198,8 @@ fold_build1_loc (location_t loc,
   ht.empty ();
 #endif
 
-  tem = fold_unary_loc (loc, code, type, op0);
+  if (!flag_preserve_decisions_generic || code != TRUTH_NOT_EXPR)
+    tem = fold_unary_loc (loc, code, type, op0);
   if (!tem)
     tem = build1_loc (loc, code, type, op0 PASS_MEM_STAT);
 
