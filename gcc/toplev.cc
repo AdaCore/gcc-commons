@@ -70,6 +70,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "plugin.h"
 #include "context.h"
 #include "pass_manager.h"
+#include "gli.h"
 #include "auto-profile.h"
 #include "dwarf2out.h"
 #include "ipa-reference.h"
@@ -479,6 +480,9 @@ compile_file (void)
       symtab->finalize_compilation_unit ();
       timevar_stop (TV_PHASE_OPT_GEN);
     }
+
+  /* Past this point, all GLI files generation must be done.  */
+  gli_finalize ();
 
   /* Perform any post compilation-proper parser cleanups and
      processing.  This is currently only needed for the C++ parser,

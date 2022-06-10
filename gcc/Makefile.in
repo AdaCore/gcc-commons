@@ -1532,6 +1532,7 @@ OBJS = \
 	gimple-warn-recursion.o \
 	gimplify.o \
 	gimplify-me.o \
+	gli.o \
 	godump.o \
 	graph.o \
 	graphds.o \
