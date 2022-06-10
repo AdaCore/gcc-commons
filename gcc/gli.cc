@@ -85,8 +85,12 @@ gli_open (const char *main_file)
       fprintf (f, "U %s %s\n", file_name, file_name);
       if (flag_preserve_control_flow)
         fprintf (f, "A -fpreserve-control-flow\n");
+      if (flag_dump_scos)
+	fprintf (f, "A -fdump-scos\n");
       if (debug_info_level >= DINFO_LEVEL_NORMAL)
         fprintf (f, "A -g\n");
+      if (profile_arc_flag)
+        fprintf (f, "A -fprofile-arcs\n");
       fprintf (f, "\n");
       generate_dep_lines (f);
     }
@@ -217,7 +221,7 @@ generate_dep_lines (FILE *f)
       bool to_add = true;
 
       /* Skip built-in line maps.  */
-      if (ORDINARY_MAP_INCLUDER_FILE_INDEX (map) == -1
+      if (linemap_included_from(map) == 0
 	  && strcmp (filename, main_input_filename))
 	continue;
 

@@ -1943,6 +1943,10 @@ fdump-ada-spec-slim
 C ObjC C++ ObjC++ RejectNegative Var(flag_dump_ada_spec_slim)
 Write all declarations as Ada code for the given file only.
 
+fdump-scos
+C RejectNegative Var(flag_dump_scos) Init(0)
+Dump Source Coverage Obligations.
+
 felide-constructors
 C++ ObjC++ Var(flag_elide_constructors) Init(1)
 

@@ -35,6 +35,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "gimple.h"
 #include "cgraph.h"
 #include "c-pretty-print.h"
+#include "c-scos.h"
 #include "gimplify.h"
 #include "langhooks.h"
 #include "dumpfile.h"
@@ -891,6 +892,16 @@ c_gimplify_expr (tree *expr_p, gimple_seq *pre_p ATTRIBUTE_UNUSED,
 
   switch (code)
     {
+    case BIND_EXPR:
+      /* If we have a toplevel BIND_EXPR corresponding to a function
+	 body and we're requested to dump SCOs, do so.  */
+      if (flag_dump_scos
+	  && BIND_EXPR_BLOCK (*expr_p)
+	  && (TREE_CODE (BLOCK_SUPERCONTEXT (BIND_EXPR_BLOCK (*expr_p)))
+	      == FUNCTION_DECL))
+	generate_scos (*expr_p);
+      break;
+
     case LSHIFT_EXPR:
     case RSHIFT_EXPR:
     case LROTATE_EXPR:
