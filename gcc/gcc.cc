@@ -8972,7 +8972,9 @@ driver::maybe_print_and_exit () const
 
       if (! verbose_flag)
 	{
-	  printf (_("\nFor bug reporting instructions, please see:\n"));
+	  printf (_("\nPlease submit a full bug report,\n\
+with preprocessed source if appropriate, \n\
+to:\n"));
 	  printf ("%s.\n", bug_report_url);
 
 	  return (0);
@@ -8992,8 +8994,11 @@ driver::maybe_print_and_exit () const
 	      version_string);
       printf ("Copyright %s 2025 Free Software Foundation, Inc.\n",
 	      _("(C)"));
-      fputs (_("This is free software; see the source for copying conditions.  There is NO\n\
-warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"),
+      fputs (_("This is free software; see the source for copying conditions.\n\
+See your AdaCore support agreement for details of warranty and support.\n\
+If you do not have a current support agreement, then there is absolutely\n\
+no warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR\n\
+PURPOSE.\n\n"),
 	     stdout);
       if (! verbose_flag)
 	return 0;
@@ -9382,7 +9387,9 @@ driver::final_actions () const
 
   if (print_help_list)
     {
-      printf (("\nFor bug reporting instructions, please see:\n"));
+      printf (("\nPlease submit a full bug report,\n\
+with preprocessed source if appropriate, \n\
+to:\n"));
       printf ("%s\n", bug_report_url);
     }
 }
