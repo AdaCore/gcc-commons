@@ -1039,7 +1039,7 @@ context::action_after_output (enum kind diag_kind)
 	if (count > 0)
 	  fnotice (stderr, "Please include the complete backtrace "
 		   "with any bug report.\n");
-	fnotice (stderr, "See %s for instructions.\n", bug_report_url);
+	fnotice (stderr, "Contact %s for instructions.\n", bug_report_url);
 
 	exit (ICE_EXIT_CODE);
       }

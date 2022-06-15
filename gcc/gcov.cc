@@ -1139,7 +1139,7 @@ print_usage (int error_p)
   fnotice (file, "\nObsolete options:\n");
   fnotice (file, "  -i, --json-format               Replaced with -j, --json-format\n");
   fnotice (file, "  -j, --human-readable            Replaced with -H, --human-readable\n");
-  fnotice (file, "\nFor bug reporting instructions, please see:\n%s.\n",
+  fnotice (file, "\nFor bug reporting instructions, please contact:\n%s.\n",
 	   bug_report_url);
   exit (status);
 }
