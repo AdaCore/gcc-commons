@@ -882,11 +882,34 @@ read_original_directory (cpp_reader *pfile)
 
       if (pfile->cb.dir_change)
 	{
-	  /* Smash the string directly, it's dead at this point  */
-	  char *smashy = (char *)text;
-	  smashy[len - 3] = 0;
+	  cpp_string s = { 0, 0 };
+	  const char *debugdir_slashslash;
+	  unsigned int debugdir_slashslash_len;
 
-	  pfile->cb.dir_change (pfile, smashy + 1);
+	  /* If we fail to decode escape sequences in the string literal, fall
+	     back onto the literal itself, manually removing the opening and
+	     closing quotes (").  */
+	  if (cpp_interpret_string_notranslate (pfile, &string->val.str, 1, &s,
+						CPP_STRING))
+	    {
+	      /* At this point, the trailing NUL byte in S is included in its
+		 length, so take it out.  */
+	      debugdir_slashslash = (const char *) s.text;
+	      debugdir_slashslash_len = s.len - 1;
+	    }
+	  else
+	    {
+	      debugdir_slashslash = (const char *) string->val.str.text + 1;
+	      debugdir_slashslash_len = string->val.str.len - 2;
+	    }
+
+	  /* Strip the trailing double slash.  */
+	  unsigned debugdir_len = debugdir_slashslash_len - 2;
+	  char *debugdir = (char *) alloca (debugdir_len + 1);
+	  memcpy (debugdir, debugdir_slashslash, debugdir_len);
+	  debugdir[debugdir_len] = '\0';
+
+	  pfile->cb.dir_change (pfile, debugdir);
 	}
 
       /* We should be at EOL.  */
