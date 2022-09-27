@@ -51,7 +51,7 @@ wide_int_ext_for_comb (const poly_widest_int &cst, tree type)
 
 /* Initializes affine combination COMB so that its value is zero in TYPE.  */
 
-static void
+void
 aff_combination_zero (aff_tree *comb, tree type)
 {
   int i;
