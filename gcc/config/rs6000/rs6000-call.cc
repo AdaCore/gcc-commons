@@ -2993,3 +2993,20 @@ rs6000_output_mi_thunk (FILE *file, tree thunk_fndecl ATTRIBUTE_UNUSED,
   reload_completed = 0;
   epilogue_completed = 0;
 }
+
+/* Return true if rs6000_output_mi_thunk would be able to output the
+   assembler code for the thunk function specified by the arguments
+   it is passed, and false otherwise.  */
+
+bool
+rs6000_can_output_mi_thunk (const_tree, HOST_WIDE_INT, HOST_WIDE_INT,
+			    const_tree)
+{
+  /* The only possible issue is for VxWorks in kernel mode.  */
+  if (!TARGET_VXWORKS || TARGET_VXWORKS_RTP)
+    return true;
+
+  /* The loader neither creates the glue code sequence that loads r12 nor uses
+     the local entry point for the sibcall's target in the ELFv2 ABI.  */
+  return DEFAULT_ABI != ABI_ELFv2;
+}

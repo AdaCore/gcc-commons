@@ -138,6 +138,8 @@ extern void rs6000_output_mi_thunk (FILE *file,
 				    HOST_WIDE_INT delta,
 				    HOST_WIDE_INT vcall_offset,
 				    tree function);
+extern bool rs6000_can_output_mi_thunk (const_tree, HOST_WIDE_INT,
+					HOST_WIDE_INT, const_tree);
 extern bool rs6000_output_addr_const_extra (FILE *file, rtx x);
 extern bool rs6000_gimple_fold_builtin (gimple_stmt_iterator *gsi);
 extern tree rs6000_build_builtin_va_list (void);
