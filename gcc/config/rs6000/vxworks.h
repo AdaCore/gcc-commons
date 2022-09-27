@@ -160,6 +160,10 @@ along with GCC; see the file COPYING3.  If not see
   VXWORKS_OVERRIDE_OPTIONS;                     \
   } while (0)
 
+/* Initialize library function table.  */
+#undef TARGET_INIT_LIBFUNCS
+#define TARGET_INIT_LIBFUNCS rs6000_vxworks_init_libfuncs
+
 /* The stack pointer need not be moved while checking the stack.  */
 #undef STACK_CHECK_MOVING_SP
 

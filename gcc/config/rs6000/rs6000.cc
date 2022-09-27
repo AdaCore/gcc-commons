@@ -1464,9 +1464,6 @@ static const scoped_attribute_specs *const rs6000_attribute_table[] =
 #undef TARGET_MANGLE_TYPE
 #define TARGET_MANGLE_TYPE rs6000_mangle_type
 
-#undef TARGET_INIT_LIBFUNCS
-#define TARGET_INIT_LIBFUNCS rs6000_init_libfuncs
-
 #if TARGET_MACHO
 #undef TARGET_BINDS_LOCAL_P
 #define TARGET_BINDS_LOCAL_P darwin_binds_local_p
@@ -11548,6 +11545,25 @@ rs6000_init_libfuncs (void)
       /* IEEE 128-bit including 32-bit SVR4 quad floating point routines.  */
       else
 	init_float128_ieee (TFmode);
+    }
+}
+
+static void
+rs6000_vxworks_init_libfuncs (void)
+{
+  rs6000_init_libfuncs ();
+
+  if (TARGET_HARD_FLOAT)
+    {
+      set_conv_libfunc (sfix_optab, DImode, SFmode, NULL);
+      set_conv_libfunc (ufix_optab, DImode, SFmode, NULL);
+      set_conv_libfunc (sfix_optab, DImode, DFmode, NULL);
+      set_conv_libfunc (ufix_optab, DImode, DFmode, NULL);
+
+      set_conv_libfunc (sfloat_optab, SFmode, DImode, NULL);
+      set_conv_libfunc (ufloat_optab, SFmode, DImode, NULL);
+      set_conv_libfunc (sfloat_optab, DFmode, DImode, NULL);
+      set_conv_libfunc (ufloat_optab, DFmode, DImode, NULL);
     }
 }
 

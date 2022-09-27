@@ -5718,29 +5718,162 @@ expand_float (rtx to, rtx from, int unsignedp)
     }
 
   /* No hardware instruction available; call a library routine.  */
-    {
-      rtx libfunc;
-      rtx_insn *insns;
-      rtx value;
-      convert_optab tab = unsignedp ? ufloat_optab : sfloat_optab;
+  {
+    convert_optab tab = unsignedp ? ufloat_optab : sfloat_optab;
 
-      if (is_narrower_int_mode (GET_MODE (from), SImode))
-	from = convert_to_mode (SImode, from, unsignedp);
+    if (is_narrower_int_mode (GET_MODE (from), SImode))
+      from = convert_to_mode (SImode, from, unsignedp);
 
-      libfunc = convert_optab_libfunc (tab, GET_MODE (to), GET_MODE (from));
-      gcc_assert (libfunc);
+    rtx libfunc = convert_optab_libfunc (tab, GET_MODE (to), GET_MODE (from));
+    if (libfunc)
+      {
+	start_sequence ();
+	rtx value = emit_library_call_value (libfunc, NULL_RTX, LCT_CONST,
+					     GET_MODE (to), from,
+					     GET_MODE (from));
+	rtx_insn *insns = get_insns ();
+	end_sequence ();
 
-      start_sequence ();
+	emit_libcall_block (insns, target, value,
+			    gen_rtx_fmt_e (unsignedp ? UNSIGNED_FLOAT : FLOAT,
+					   GET_MODE (to), from));
+      }
 
-      value = emit_library_call_value (libfunc, NULL_RTX, LCT_CONST,
-				       GET_MODE (to), from, GET_MODE (from));
-      insns = get_insns ();
-      end_sequence ();
+    /* If the library routine is missing for some reason, open-code.  */
+    else if (GET_MODE (to) == DFmode && GET_MODE (from) == DImode)
+      {
+	/* Expand a floatdidf or a floatundidf operation.  The algorithm is
+	   described by the following C function:
 
-      emit_libcall_block (insns, target, value,
-			  gen_rtx_fmt_e (unsignedp ? UNSIGNED_FLOAT : FLOAT,
-					 GET_MODE (to), from));
-    }
+	   #define MAXp1 0x1p32
+
+	   double float[un]didf ([u]int64_t a)
+	   {
+	     double hi = ([u]int32_t) (a >> 32);
+	     double lo = (uint32_t) a;
+	     return hi * MAXp1 + lo;
+	   }
+
+	   This works because there are enough digits in the mantissa of
+	   a double to hold a uint32_t without rounding.  */
+
+	REAL_VALUE_TYPE rv;
+	rtx MAXp1, hi, lo, x, y, r;
+
+	real_2expN (&rv, 32, DFmode);
+	MAXp1 = const_double_from_real_value (rv, DFmode);
+
+	x = expand_shift (RSHIFT_EXPR, DImode, from, 32, NULL_RTX, unsignedp);
+	x = convert_to_mode (SImode, x, unsignedp);
+	hi = gen_reg_rtx (DFmode);
+	expand_float (hi, x, unsignedp);
+
+	y = convert_to_mode (SImode, from, 1);
+	lo = gen_reg_rtx (DFmode);
+	expand_float (lo, y, 1);
+
+	if (optab_handler (fma_optab, DFmode) == CODE_FOR_nothing)
+	  {
+	    r = expand_binop (DFmode, smul_optab, hi, MAXp1, NULL_RTX, 0,
+			      OPTAB_LIB_WIDEN);
+	    r = expand_binop (DFmode, add_optab, r, lo, to, 0,
+			      OPTAB_LIB_WIDEN);
+	  }
+	else
+	  r = expand_ternary_op (DFmode, fma_optab, hi, MAXp1, lo, to, 0);
+	if (r != to)
+	  emit_move_insn (to, r);
+      }
+
+    else if (GET_MODE (to) == SFmode && GET_MODE (from) == DImode)
+      {
+	rtx limit
+	  = simplify_gen_binary (ASHIFT, DImode, const1_rtx, GEN_INT (53));
+	rtx rep_bit
+	  = simplify_gen_binary (ASHIFT, DImode, const1_rtx, GEN_INT (11));
+	rtx from2, limit2, x, mask, r;
+
+	from2 = copy_to_reg (from);
+	rtx_code_label *lab = gen_label_rtx ();
+
+	if (unsignedp)
+	  {
+	    /* Expand a floatundisf operation by rounding the result of
+	       floatundidf.  But we need to protect the code against
+	       double-rounding so we represent any low-order bits
+	       that might be truncated by a bit that won't be lost:
+
+	       #define DIG 53
+	       #define REP_BIT ((uint64_t) 1 << (64 - DIG))
+
+	       if (!(a < ((uint64_t) 1 << DIG)))
+		 {
+		   if ((uint64_t) a & (REP_BIT - 1))
+		     {
+		       a &= ~ (REP_BIT - 1);
+		       a |= REP_BIT;
+		     }
+		 }
+
+	       and invoke floatundidf on the adjusted input.  */
+
+	    do_compare_rtx_and_jump (from, limit, LT, 1, DImode, NULL_RTX,
+				     NULL, lab,
+				     profile_probability::very_likely ());
+	  }
+	else
+	  {
+	    /* Expand a floatdisf operation by rounding the result of
+	       floatdidf.  But we need to protect the code against
+	       double-rounding so we represent any low-order bits
+	       that might be truncated by a bit that won't be lost:
+
+	       #define DIG 53
+	       #define REP_BIT ((uint64_t) 1 << (64 - DIG))
+
+	       if (!(-((int64_t) 1 << DIG) < a && a < ((int64_t) 1 << DIG)))
+		 {
+		   if ((uint64_t) a & (REP_BIT - 1))
+		     {
+		       a &= ~ (REP_BIT - 1);
+		       a |= REP_BIT;
+		     }
+		 }
+
+	       and invoke floatdidf on the adjusted input.  */
+
+	    x = expand_binop (DImode, add_optab, from, limit, NULL_RTX, 0,
+			      OPTAB_LIB_WIDEN);
+	    limit2 = simplify_gen_binary (ASHIFT, DImode, limit, const1_rtx);
+	    do_compare_rtx_and_jump (x, limit2, LT, 1, DImode, NULL_RTX,
+				     NULL, lab,
+				     profile_probability::very_likely ());
+	  }
+
+	mask = simplify_gen_binary (MINUS, DImode, rep_bit, const1_rtx);
+	x = expand_binop (DImode, and_optab, from, mask, NULL_RTX, 1,
+			  OPTAB_LIB_WIDEN);
+	do_compare_rtx_and_jump (x, const0_rtx, EQ, 1, DImode, NULL_RTX,
+				 NULL, lab,
+				 profile_probability::uninitialized ());
+
+	mask = simplify_gen_unary (NOT, DImode, mask, DImode);
+	x = expand_binop (DImode, and_optab, from, mask, NULL_RTX, 1,
+			  OPTAB_LIB_WIDEN);
+	x = expand_binop (DImode, ior_optab, x, rep_bit, from2, 1,
+			  OPTAB_LIB_WIDEN);
+	if (x != from2)
+	  emit_move_insn (from2, x);
+
+	emit_label (lab);
+	r = gen_reg_rtx (DFmode);
+	expand_float (r, from2, unsignedp);
+	convert_move (to, r, 0);
+      }
+
+    else
+      gcc_unreachable ();
+  }
 
  done:
 
@@ -5959,24 +6092,184 @@ expand_fix (rtx to, rtx from, int unsignedp)
     }
   else
     {
-      rtx_insn *insns;
-      rtx value;
-      rtx libfunc;
-
       convert_optab tab = unsignedp ? ufix_optab : sfix_optab;
-      libfunc = convert_optab_libfunc (tab, GET_MODE (to), GET_MODE (from));
-      gcc_assert (libfunc);
 
-      start_sequence ();
+      rtx libfunc
+	= convert_optab_libfunc (tab, GET_MODE (to), GET_MODE (from));
+      if (libfunc)
+	{
+	  start_sequence ();
+	  rtx value = emit_library_call_value (libfunc, NULL_RTX, LCT_CONST,
+					       GET_MODE (to), from,
+					       GET_MODE (from));
+	  rtx_insn *insns = get_insns ();
+	  end_sequence ();
 
-      value = emit_library_call_value (libfunc, NULL_RTX, LCT_CONST,
-				       GET_MODE (to), from, GET_MODE (from));
-      insns = get_insns ();
-      end_sequence ();
+	  emit_libcall_block (insns, target, value,
+			      gen_rtx_fmt_e (unsignedp ? UNSIGNED_FIX : FIX,
+					     GET_MODE (to), from));
+	}
 
-      emit_libcall_block (insns, target, value,
-			  gen_rtx_fmt_e (unsignedp ? UNSIGNED_FIX : FIX,
-					 GET_MODE (to), from));
+      /* If the library routine is missing for some reason, open-code.  */
+      else if (GET_MODE (to) == DImode && GET_MODE (from) == DFmode)
+	{
+	  if (unsignedp)
+	    {
+	      /* Expand a fixunsdfdi operation.  The algorithm is described
+		 by the following C function:
+
+		 #define MAXp1 0x1p32
+
+		 uint64_t fixunsdfdi (double a)
+		 {
+		   // Get high part of result.  The division here will just
+		      moves the radix point and will not cause any rounding.
+		      Then the conversion to integral type chops result as
+		      desired.
+		   const uint32_t hi = a / MAXp1;
+
+		   // Get low part of result.  Convert `hi' to floating type
+		      and scale it back then subtract this from the number
+		      being converted.  This leaves the low part.  Convert
+		      that to unsigned integral type.
+		   const uint32_t lo = a - (double) hi * MAXp1;
+
+		   // Assemble result from the two parts.
+		   return ((uint64_t) hi << 32) | (uint64_t) lo;
+		 }
+
+		 This works because there are enough digits in the mantissa of
+		 a double to hold a uint32_t without rounding.  */
+
+	      REAL_VALUE_TYPE rv;
+	      rtx MAXp1, hi, lo, x, y, r;
+
+	      real_2expN (&rv, -32, DFmode);
+	      MAXp1 = const_double_from_real_value (rv, DFmode);
+	      x = expand_binop (DFmode, smul_optab, from, MAXp1, NULL_RTX, 0,
+				OPTAB_LIB_WIDEN);
+	      hi = gen_reg_rtx (SImode);
+	      expand_fix (hi, x, 1);
+
+	      real_2expN (&rv, 32, DFmode);
+	      MAXp1 = const_double_from_real_value (rv, DFmode);
+	      y = gen_reg_rtx (DFmode);
+	      expand_float (y, hi, 1);
+	      y = expand_unop (DFmode, neg_optab, y, NULL_RTX, 0);
+	      if (optab_handler (fma_optab, DFmode) == CODE_FOR_nothing)
+		{
+		  y = expand_binop (DFmode, smul_optab, y, MAXp1, NULL_RTX, 0,
+				    OPTAB_LIB_WIDEN);
+		  y = expand_binop (DFmode, add_optab, y, from, NULL_RTX, 0,
+				    OPTAB_LIB_WIDEN);
+		}
+	      else
+		y = expand_ternary_op (DFmode, fma_optab, y, MAXp1, from,
+				       NULL_RTX, 0);
+	      lo = gen_reg_rtx (SImode);
+	      expand_fix (lo, y, 1);
+
+	      x = convert_to_mode (DImode, hi, 1);
+	      x = expand_shift (LSHIFT_EXPR, DImode, x, 32, NULL_RTX, 1);
+	      y = convert_to_mode (DImode, lo, 1);
+	      r = expand_binop (DImode, ior_optab, x, y, to, 1,
+				OPTAB_LIB_WIDEN);
+	      if (r != to)
+		emit_move_insn (to, r);
+	    }
+	  else
+	    {
+	      /* Expand a fixdfdi operation.  The algorithm is described
+		 by the following C function:
+
+		 #define MAXp1 0x1p32
+
+		 int64_t fixdfdi (double a)
+		 {
+		   // Get high part of result.  The division here will just
+		      moves the radix point and will not cause any rounding.
+		      Then the conversion to integral type chops result as
+		      desired.
+		   const int32_t hi = a / MAXp1;
+
+		   // Get low part of result.  Convert `hi' to floating type
+		      and scale it back then subtract this from the number
+		      being converted.  This leaves the low part.  Convert
+		      that to unsigned integral type.
+		   const uint32_t lo = abs (a - (double) hi * MAXp1);
+
+		   // Assemble result from the two parts.
+		   if (a < 0.0)
+		     return ((int64_t) hi << 32) - (int64_t) lo;
+		   else
+		     return ((int64_t) hi << 32) + (int64_t) lo;
+		 }
+
+		 This works because there are enough digits in the mantissa of
+		 a double to hold a uint32_t without rounding.  */
+
+	      REAL_VALUE_TYPE rv;
+	      rtx MAXp1, hi, lo, x, y, lab1, lab2, r;
+
+	      real_2expN (&rv, -32, DFmode);
+	      MAXp1 = const_double_from_real_value (rv, DFmode);
+	      x = expand_binop (DFmode, smul_optab, from, MAXp1, NULL_RTX, 0,
+				OPTAB_LIB_WIDEN);
+	      hi = gen_reg_rtx (SImode);
+	      expand_fix (hi, x, 0);
+
+	      real_2expN (&rv, 32, DFmode);
+	      MAXp1 = const_double_from_real_value (rv, DFmode);
+	      y = gen_reg_rtx (DFmode);
+	      expand_float (y, hi, 0);
+	      y = expand_unop (DFmode, neg_optab, y, NULL_RTX, 0);
+	      if (optab_handler (fma_optab, DFmode) == CODE_FOR_nothing)
+		{
+		  y = expand_binop (DFmode, smul_optab, y, MAXp1, NULL_RTX, 0,
+				    OPTAB_LIB_WIDEN);
+		  y = expand_binop (DFmode, add_optab, y, from, NULL_RTX, 0,
+				    OPTAB_LIB_WIDEN);
+		}
+	      else
+		y = expand_ternary_op (DFmode, fma_optab, y, MAXp1, from,
+				       NULL_RTX, 0);
+	      y = expand_abs (DFmode, y, NULL_RTX, 0, 0);
+	      lo = gen_reg_rtx (SImode);
+	      expand_fix (lo, y, 1);
+
+	      x = convert_to_mode (DImode, hi, 0);
+	      x = expand_shift (LSHIFT_EXPR, DImode, x, 32, NULL_RTX, 0);
+	      y = convert_to_mode (DImode, lo, 1);
+	      lab1 = gen_label_rtx ();
+	      lab2 = gen_label_rtx ();
+	      emit_cmp_and_jump_insns (from, CONST0_RTX (DFmode), LT, NULL_RTX,
+				       DFmode, 0, lab1);
+	      r = expand_binop (DImode, add_optab, x, y, to, 0,
+				OPTAB_LIB_WIDEN);
+	      if (r != to)
+		emit_move_insn (to, r);
+	      emit_jump_insn (gen_jump (lab2));
+	      emit_barrier ();
+	      emit_label (lab1);
+	      r = expand_binop (DImode, sub_optab, x, y, to, 0,
+				OPTAB_LIB_WIDEN);
+	      if (r != to)
+		emit_move_insn (to, r);
+	      emit_label (lab2);
+	    }
+	}
+
+      else if (GET_MODE (to) == DImode && GET_MODE (from) == SFmode)
+	{
+	  /* Expand a fixsfdi or a fixunssfdi operation by extending the
+	     input to DFmode and invoking fixdfdi or fixunsdfdi.  */
+
+	  from = convert_to_mode (DFmode, from, 0);
+	  expand_fix (to, from, unsignedp);
+	}
+
+      else
+	gcc_unreachable ();
     }
 
   if (target != to)
