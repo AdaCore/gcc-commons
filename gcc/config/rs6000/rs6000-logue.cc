@@ -1139,7 +1139,7 @@ rs6000_function_ok_for_sibcall (tree decl, tree exp)
   /* The sibcall epilogue may clobber the static chain register.
      ??? We could work harder and avoid that, but it's probably
      not worth the hassle in practice.  */
-  if (CALL_EXPR_STATIC_CHAIN (exp))
+  if (CALL_EXPR_STATIC_CHAIN (exp) || CALL_EXPR_BY_DESCRIPTOR (exp))
     return false;
 
   if (decl)
@@ -1459,6 +1459,33 @@ rs6000_emit_stack_tie (rtx fp, bool hard_frame_needed)
   emit_insn (gen_stack_tie (gen_rtx_PARALLEL (VOIDmode, p)));
 }
 
+bool
+do_stack_clash_protection (void)
+{
+  /* The canonical case.  */
+  if (flag_stack_clash_protection)
+    return true;
+
+  /* If static stack checking is supported and the stack pointer needs to be
+     moved while doing it, simply use the stack clash implementation.  */
+  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK && STACK_CHECK_MOVING_SP)
+    return true;
+
+  return false;
+}
+
+static HOST_WIDE_INT
+get_stack_clash_protection_probe_interval (void)
+{
+  return (HOST_WIDE_INT_1U << param_stack_clash_protection_probe_interval);
+}
+
+static HOST_WIDE_INT
+get_stack_clash_protection_guard_size (void)
+{
+  return (HOST_WIDE_INT_1U << param_stack_clash_protection_guard_size);
+}
+
 /* Allocate SIZE_INT bytes on the stack using a store with update style insn
    and set the appropriate attributes for the generated insn.  Return the
    first insn which adjusts the stack pointer or the last insn before
@@ -1517,27 +1544,13 @@ rs6000_emit_allocate_stack_1 (HOST_WIDE_INT size_int, rtx orig_sp)
   /* Emit a blockage to ensure the allocation/probing insns are
      not optimized, combined, removed, etc.  Add REG_STACK_CHECK
      note for similar reasons.  */
-  if (flag_stack_clash_protection)
+  if (do_stack_clash_protection ())
     {
       add_reg_note (insn, REG_STACK_CHECK, const0_rtx);
       emit_insn (gen_blockage ());
     }
 
   return insn;
-}
-
-static HOST_WIDE_INT
-get_stack_clash_protection_probe_interval (void)
-{
-  return (HOST_WIDE_INT_1U
-	  << param_stack_clash_protection_probe_interval);
-}
-
-static HOST_WIDE_INT
-get_stack_clash_protection_guard_size (void)
-{
-  return (HOST_WIDE_INT_1U
-	  << param_stack_clash_protection_guard_size);
 }
 
 /* Allocate ORIG_SIZE bytes on the stack and probe the newly
@@ -1742,7 +1755,7 @@ rs6000_emit_allocate_stack (HOST_WIDE_INT size, rtx copy_reg, int copy_off)
 	warning (0, "stack limit expression is not supported");
     }
 
-  if (flag_stack_clash_protection)
+  if (do_stack_clash_protection ())
     {
       if (size < get_stack_clash_protection_guard_size ())
 	dump_stack_clash_frame_info (NO_PROBE_SMALL_FRAME, true);
@@ -1988,7 +2001,7 @@ output_probe_stack_range_stack_clash (rtx reg1, rtx reg2, rtx reg3)
 const char *
 output_probe_stack_range (rtx reg1, rtx reg2, rtx reg3)
 {
-  if (flag_stack_clash_protection)
+  if (do_stack_clash_protection ())
     return output_probe_stack_range_stack_clash (reg1, reg2, reg3);
   else
     return output_probe_stack_range_1 (reg1, reg3);
@@ -3067,7 +3080,7 @@ rs6000_emit_prologue (void)
   if (flag_stack_usage_info)
     current_function_static_stack_size = info->total_size;
 
-  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK)
+  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK && !STACK_CHECK_MOVING_SP)
     {
       HOST_WIDE_INT size = info->total_size;
 
@@ -3647,7 +3660,7 @@ rs6000_emit_prologue (void)
 
   /* If we are emitting stack probes, but allocate no stack, then
      just note that in the dump file.  */
-  if (flag_stack_clash_protection
+  if (do_stack_clash_protection ()
       && dump_file
       && !info->push_p)
     dump_stack_clash_frame_info (NO_PROBE_NO_FRAME, false);

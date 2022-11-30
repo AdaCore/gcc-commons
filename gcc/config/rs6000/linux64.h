@@ -537,11 +537,11 @@ extern int dot_symbols;
 #define RS6000_DEFAULT_LONG_DOUBLE_SIZE 128
 #endif
 
+/* The stack pointer needs to be moved while checking the stack.  */
+#define STACK_CHECK_MOVING_SP 1
+
 /* Static stack checking is supported by means of probes.  */
 #define STACK_CHECK_STATIC_BUILTIN 1
-
-/* The default value isn't sufficient in 64-bit mode.  */
-#define STACK_CHECK_PROTECT (TARGET_64BIT ? 16 * 1024 : 12 * 1024)
 
 /* Software floating point support for exceptions and rounding modes
    depends on the C library in use.  */
