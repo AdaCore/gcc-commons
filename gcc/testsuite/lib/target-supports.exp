@@ -853,6 +853,21 @@ proc check_profiling_available { test_what } {
 	set profiling_working 0
     }
 
+    # Verify that a program made with any -fprofile flags is able to
+    # generate its .gcda files.
+    if { $profiling_working == 1
+	 && [string match "-fprofile*" $test_what] } {
+	return [check_cached_effective_target profile_generate {
+ 	    if { ! [check_runtime profile_generate_runtime {
+		int main() { return 0; } } "-fprofile-generate"] } {
+		return 0
+	    } else {
+		set filename profile_generate_runtime[pid].gcda
+		return [remote_file target exists $filename]
+	    }
+	}]
+    }
+
     return $profiling_working
 }
 
