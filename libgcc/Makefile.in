@@ -871,7 +871,7 @@ dual_eh = @dual_eh@
 # libgcc_eh.a, only LIB2ADDEH matters.  If we do, only LIB2ADDEHSTATIC and
 # LIB2ADDEHSHARED matter.  (Usually all three are identical.)
 
-c_flags := -fexceptions
+c_flags := -fexceptions $(HOST_LIBGCC2_CFLAGS_FOR_EH)
 
 ifeq ($(enable_shared),yes)
 
