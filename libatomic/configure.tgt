@@ -38,7 +38,7 @@ case "${target_cpu}" in
 	;;
   hppa*)		ARCH=pa ;;
   rs6000 | powerpc*)	ARCH=powerpc ;;
-  riscv*)		ARCH=riscv ;;
+  riscv* | r7)		ARCH=riscv ;;
   sh*)			ARCH=sh ;;
 
   aarch64*)

@@ -546,7 +546,7 @@ powerpc*-*-*)
 pru-*-*)
 	cpu_type=pru
 	;;
-riscv*)
+riscv* | r7-*-*)
 	cpu_type=riscv
 	extra_objs="riscv-builtins.o riscv-c.o riscv-sr.o riscv-shorten-memrefs.o riscv-selftests.o riscv-string.o"
 	extra_objs="${extra_objs} riscv-v.o riscv-vsetvl.o riscv-vector-costs.o riscv-avlprop.o"
@@ -2504,7 +2504,7 @@ riscv*-*-linux*)
 	gcc_cv_initfini_array=yes
 	with_tls=${with_tls:-trad}
 	;;
-riscv*-*-elf* | riscv*-*-rtems*)
+riscv*-*-elf* | riscv*-*-rtems* | r7-*-*)
 	tm_file="elfos.h newlib-stdint.h ${tm_file} riscv/elf.h"
 	case ${target} in
 	*-*-rtems*)
@@ -4682,11 +4682,11 @@ case "${target}" in
 		done
 		;;
 
-	riscv*-*-*)
+	riscv*-*-* | r7-*-*)
 		supported_defaults="abi arch tune riscv_attribute isa_spec tls"
 
 		case "${target}" in
-		riscv-* | riscv32*) xlen=32 ;;
+		riscv-* | riscv32* | r7*) xlen=32 ;;
 		riscv64*) xlen=64 ;;
 		*) echo "Unsupported RISC-V target ${target}" 1>&2; exit 1 ;;
 		esac
@@ -4795,7 +4795,7 @@ case "${target}" in
 				exit 1
 			fi
 			case "${target}" in
-			riscv*-*-elf*)
+			riscv*-*-elf* | r7-*-elf*)
 				if ${srcdir}/config/riscv/multilib-generator \
 					-misa-spec=${with_isa_spec} \
 					`echo ${with_multilib_generator} | sed 's/;/ /g'`\
