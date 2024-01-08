@@ -233,8 +233,27 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 	       parm1 && parm2;
 	       parm1 = TREE_CHAIN (parm1),
 	       parm2 = TREE_CHAIN (parm2))
-	    lev |= warn_type_compatibility_p (TREE_VALUE (parm1),
-					      TREE_VALUE (parm2), false);
+	    /* If a function with a transparent union parameter is interfaced
+	       with another type, check that the latter is compatible with the
+	       type of the first field of the union, which is the type used to
+	       set the calling convention for the argument.  */
+	    if (TREE_CODE (TREE_VALUE (parm1)) == UNION_TYPE
+		&& TYPE_TRANSPARENT_AGGR (TREE_VALUE (parm1))
+		&& TREE_CODE (TREE_VALUE (parm2)) != UNION_TYPE
+		&& common_or_extern)
+	      lev |= warn_type_compatibility_p
+		       (TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm1))),
+			TREE_VALUE (parm2), false);
+	    else if (TREE_CODE (TREE_VALUE (parm2)) == UNION_TYPE
+		     && TYPE_TRANSPARENT_AGGR (TREE_VALUE (parm2))
+		     && TREE_CODE (TREE_VALUE (parm1)) != UNION_TYPE
+		     && common_or_extern)
+	      lev |= warn_type_compatibility_p
+		       (TREE_VALUE (parm1),
+			TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm2))), false);
+	    else
+	      lev |= warn_type_compatibility_p (TREE_VALUE (parm1),
+						TREE_VALUE (parm2), false);
 	  if (parm1 || parm2)
 	    lev |= odr_p ? 3 : 1;
 	}
@@ -700,7 +719,8 @@ lto_symtab_merge_decls_2 (symtab_node *first, bool diagnosed_p)
 
       int level = warn_type_compatibility_p (TREE_TYPE (prevailing->decl),
 					     TREE_TYPE (decl),
-					     DECL_COMDAT (decl));
+					     DECL_COMMON (decl)
+					     || DECL_EXTERNAL (decl));
       if (level)
 	{
 	  bool diag = false;
