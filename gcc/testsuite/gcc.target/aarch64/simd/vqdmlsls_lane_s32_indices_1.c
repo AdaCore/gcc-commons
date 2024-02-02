@@ -11,8 +11,8 @@ main (int argc, char **argv)
   int32x2_t int32x2_c = vreinterpret_s32_u64 (base_c);
 
   /* { dg-error "lane -1 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmlsls_lane_s32 (int64_a, int32_b, int32x2_c, -1);
+  int64_t tmp0 = vqdmlsls_lane_s32 (int64_a, int32_b, int32x2_c, -1);
   /* { dg-error "lane 2 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmlsls_lane_s32 (int64_a, int32_b, int32x2_c, 2);
+  int64_t tmp1 = vqdmlsls_lane_s32 (int64_a, int32_b, int32x2_c, 2);
 }
 

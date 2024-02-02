@@ -12,7 +12,7 @@ main (int argc, char **argv)
   int16x8_t int16x8_a = vreinterpretq_s16_u64 (baseq_a);
 
   /* { dg-error "lane -1 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmulhq_lane_s16 (int16x8_a, int16x4_b, -1);
+  int16x8_t tmp0 = vqdmulhq_lane_s16 (int16x8_a, int16x4_b, -1);
   /* { dg-error "lane 4 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmulhq_lane_s16 (int16x8_a, int16x4_b, 4);
+  int16x8_t tmp1 = vqdmulhq_lane_s16 (int16x8_a, int16x4_b, 4);
 }
