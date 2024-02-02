@@ -12,7 +12,7 @@ main (int argc, char **argv)
   int32x4_t int32x4_a = vreinterpretq_s32_u64 (baseq_a);
 
   /* { dg-error "lane -1 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmull_high_lane_s32 (int32x4_a, int32x2_b, -1);
+  int64x2_t tmp0 = vqdmull_high_lane_s32 (int32x4_a, int32x2_b, -1);
   /* { dg-error "lane 2 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmull_high_lane_s32 (int32x4_a, int32x2_b, 2);
+  int64x2_t tmp1 = vqdmull_high_lane_s32 (int32x4_a, int32x2_b, 2);
 }

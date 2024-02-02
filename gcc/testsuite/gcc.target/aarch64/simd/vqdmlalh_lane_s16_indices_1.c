@@ -11,7 +11,7 @@ main (int argc, char **argv)
   int32_t int32_a = 0xdeadbeef;
 
   /* { dg-error "lane -1 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmlalh_lane_s16 (int32_a, int16_b, int16x4_c, -1);
+  int32_t tmp0 = vqdmlalh_lane_s16 (int32_a, int16_b, int16x4_c, -1);
   /* { dg-error "lane 4 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmlalh_lane_s16 (int32_a, int16_b, int16x4_c, 4);
+  int32_t tmp1 = vqdmlalh_lane_s16 (int32_a, int16_b, int16x4_c, 4);
 }
