@@ -1082,6 +1082,8 @@ bool aarch64_float_const_representable_p (rtx);
 
 extern int aarch64_epilogue_uses (int);
 
+extern bool do_stack_clash_protection (void);
+
 #if defined (RTX_CODE)
 void aarch64_gen_unlikely_cbranch (enum rtx_code, machine_mode cc_mode,
 				   rtx label_ref);

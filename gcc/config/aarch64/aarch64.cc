@@ -7979,17 +7979,12 @@ aarch64_output_probe_stack_range (rtx reg1, rtx reg2)
   /* Loop.  */
   ASM_OUTPUT_INTERNAL_LABEL (asm_out_file, loop_lab);
 
-  HOST_WIDE_INT stack_clash_probe_interval
-    = 1 << param_stack_clash_protection_guard_size;
-
   /* TEST_ADDR = TEST_ADDR + PROBE_INTERVAL.  */
   xops[0] = reg1;
-  HOST_WIDE_INT interval;
-  if (flag_stack_clash_protection)
-    interval = stack_clash_probe_interval;
-  else
-    interval = PROBE_INTERVAL;
-
+  const HOST_WIDE_INT interval
+    = do_stack_clash_protection ()
+      ? 1 << param_stack_clash_protection_probe_interval
+      : PROBE_INTERVAL;
   gcc_assert (aarch64_uimm12_shift (interval));
   xops[1] = GEN_INT (interval);
 
@@ -7998,7 +7993,7 @@ aarch64_output_probe_stack_range (rtx reg1, rtx reg2)
   /* If doing stack clash protection then we probe up by the ABI specified
      amount.  We do this because we're dropping full pages at a time in the
      loop.  But if we're doing non-stack clash probing, probe at SP 0.  */
-  if (flag_stack_clash_protection)
+  if (do_stack_clash_protection ())
     xops[1] = GEN_INT (STACK_CLASH_CALLER_GUARD);
   else
     xops[1] = CONST0_RTX (GET_MODE (xops[1]));
@@ -8033,7 +8028,7 @@ aarch64_output_probe_sve_stack_clash (rtx base, rtx adjustment,
   /* This function is not allowed to use any instruction generation function
      like gen_ and friends.  If you do you'll likely ICE during CFG validation,
      so instead emit the code you want using output_asm_insn.  */
-  gcc_assert (flag_stack_clash_protection);
+  gcc_assert (do_stack_clash_protection ());
   gcc_assert (CONST_INT_P (min_probe_threshold) && CONST_INT_P (guard_size));
   gcc_assert (INTVAL (guard_size) > INTVAL (min_probe_threshold));
 
@@ -8348,7 +8343,7 @@ aarch64_layout_frame (void)
       allocate_gpr_slot (R29_REGNUM);
       allocate_gpr_slot (R30_REGNUM);
     }
-  else if ((flag_stack_clash_protection || !frame.is_scs_enabled)
+  else if ((do_stack_clash_protection () || !frame.is_scs_enabled)
 	   && known_eq (frame.reg_offset[R30_REGNUM], SLOT_REQUIRED))
     /* Put the LR save slot first, since it makes a good choice of probe
        for stack clash purposes.  The idea is that the link register usually
@@ -9283,7 +9278,7 @@ aarch64_get_separate_components (void)
 
   bitmap_clear_bit (components, LR_REGNUM);
   bitmap_clear_bit (components, SP_REGNUM);
-  if (flag_stack_clash_protection)
+  if (do_stack_clash_protection ())
     {
       if (frame.sve_save_and_probe != INVALID_REGNUM)
 	bitmap_clear_bit (components, frame.sve_save_and_probe);
@@ -9521,6 +9516,21 @@ aarch64_set_handled_components (sbitmap components)
       cfun->machine->reg_is_wrapped_separately[regno] = true;
 }
 
+bool
+do_stack_clash_protection (void)
+{
+  /* The canonical case.  */
+  if (flag_stack_clash_protection)
+    return true;
+
+  /* If static stack checking is supported and the stack pointer needs to be
+     moved while doing it, simply use the stack clash implementation.  */
+  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK && STACK_CHECK_MOVING_SP)
+    return true;
+
+  return false;
+}
+
 /* On AArch64 we have an ABI defined safe buffer.  This constant is used to
    determining the probe offset for alloca.  */
 
@@ -9588,7 +9598,7 @@ aarch64_allocate_and_probe_stack_space (rtx temp1, rtx temp2,
   /* We should always have a positive probe threshold.  */
   gcc_assert (min_probe_threshold > 0);
 
-  if (flag_stack_clash_protection && !final_adjustment_p)
+  if (do_stack_clash_protection () && !final_adjustment_p)
     {
       poly_int64 initial_adjust = frame.initial_adjust;
       poly_int64 sve_callee_adjust = frame.sve_callee_adjust;
@@ -9609,7 +9619,7 @@ aarch64_allocate_and_probe_stack_space (rtx temp1, rtx temp2,
   /* If SIZE is not large enough to require probing, just adjust the stack and
      exit.  */
   if (known_lt (poly_size, min_probe_threshold)
-      || !flag_stack_clash_protection)
+      || !do_stack_clash_protection ())
     {
       aarch64_sub_sp (temp1, temp2, poly_size, force_isa_mode,
 		      frame_related_p);
@@ -9991,7 +10001,7 @@ aarch64_expand_prologue (void)
   if (aarch64_cfun_enables_pstate_sm ())
     force_isa_mode = AARCH64_ISA_MODE_SM_ON;
 
-  if (flag_stack_clash_protection
+  if (do_stack_clash_protection ()
       && known_eq (callee_adjust, 0)
       && known_lt (frame.reg_offset[VG_REGNUM], 0))
     {
@@ -10027,7 +10037,7 @@ aarch64_expand_prologue (void)
   if (flag_stack_usage_info)
     current_function_static_stack_size = constant_lower_bound (frame_size);
 
-  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK)
+  if (flag_stack_check == STATIC_BUILTIN_STACK_CHECK && !STACK_CHECK_MOVING_SP)
     {
       if (crtl->is_leaf && !cfun->calls_alloca)
 	{
@@ -10125,7 +10135,7 @@ aarch64_expand_prologue (void)
     }
   if (maybe_ne (sve_callee_adjust, 0))
     {
-      gcc_assert (!flag_stack_clash_protection
+      gcc_assert (!do_stack_clash_protection ()
 		  || known_eq (initial_adjust, 0)
 		  /* The VG save isn't shrink-wrapped and so serves as
 		     a probe of the initial allocation.  */
@@ -10291,7 +10301,7 @@ aarch64_expand_epilogue (rtx_call_insn *sibcall)
      value.  */
   bool can_inherit_p = (initial_adjust.is_constant ()
 			&& final_adjust.is_constant ()
-			&& (!flag_stack_clash_protection
+			&& (!do_stack_clash_protection ()
 			    || (known_lt (initial_adjust,
 					  guard_size - guard_used_by_caller)
 				&& known_eq (sve_callee_adjust, 0))));
