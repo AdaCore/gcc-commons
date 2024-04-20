@@ -24016,6 +24016,20 @@ rs6000_function_value (const_tree valtype,
        && GET_MODE_BITSIZE (mode) < (TARGET_32BIT ? 32 : 64))
       || POINTER_TYPE_P (valtype))
     mode = TARGET_32BIT ? SImode : DImode;
+  else if (DEFAULT_ABI == ABI_V4
+	   && TARGET_VXWORKS
+	   && !TARGET_VXWORKS7
+	   && rs6000_return_in_msb (valtype))
+    {
+      /* If a value is passed in the most significant part of a register, see
+	 whether we have to round the mode up to a whole number of words.  */
+      HOST_WIDE_INT size = int_size_in_bytes (valtype);
+      if (size % UNITS_PER_WORD != 0)
+	{
+	  size += UNITS_PER_WORD - size % UNITS_PER_WORD;
+	  mode = mode_for_size (size * BITS_PER_UNIT, MODE_INT, 0).require ();
+	}
+    }
 
   if (DECIMAL_FLOAT_MODE_P (mode) && TARGET_HARD_FLOAT)
     /* _Decimal128 must use an even/odd register pair.  */
