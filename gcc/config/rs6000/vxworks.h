@@ -294,14 +294,14 @@ along with GCC; see the file COPYING3.  If not see
    MERGE_SECTIONS issue prevents that for now.  */
 
 #undef LINK_OS_LINUX_EMUL32
-#define LINK_OS_LINUX_EMUL32 ENDIAN_SELECT(" -m elf32ppcvxworks7r2",    \
+#define LINK_OS_LINUX_EMUL32 ENDIAN_SELECT(" -m elf32ppcvxworks7",      \
                                            " ",                         \
-                                           " -m elf32ppcvxworks7r2")
+                                           " -m elf32ppcvxworks7")
 
 #undef LINK_OS_LINUX_EMUL64
-#define LINK_OS_LINUX_EMUL64 ENDIAN_SELECT(" -m elf64ppcvxworks7r2",    \
+#define LINK_OS_LINUX_EMUL64 ENDIAN_SELECT(" -m elf64ppcvxworks7",      \
                                            " ",                         \
-                                           " -m elf64ppcvxworks7r2")
+                                           " -m elf64ppcvxworks7")
 
 #endif /* TARGET_VXWORKS7 */
 
