@@ -1,3 +1,157 @@
+2024-05-28  Tobias Burnus  <tburnus@baylibre.com>
+
+	Backported from master:
+	2024-05-20  Tobias Burnus  <tburnus@baylibre.com>
+
+	PR fortran/115150
+	* gfortran.dg/shape_12.f90: New test.
+
+2024-05-27  Richard Biener  <rguenther@suse.de>
+
+	Backported from master:
+	2024-05-27  Richard Biener  <rguenther@suse.de>
+
+	PR tree-optimization/115232
+	* g++.dg/pr115232.C: New testcase.
+
+2024-05-25  Harald Anlauf  <anlauf@gmx.de>
+
+	Backported from master:
+	2024-05-24  Harald Anlauf  <anlauf@gmx.de>
+
+	PR fortran/86100
+	* gfortran.dg/bounds_check_25.f90: New test.
+
+2024-05-24  Jason Merrill  <jason@redhat.com>
+
+	PR c++/115187
+	* g++.dg/cpp1z/array-prvalue3.C: New test.
+
+2024-05-24  Nathaniel Shead  <nathanieloshead@gmail.com>
+
+	Backported from master:
+	2024-05-01  Nathaniel Shead  <nathanieloshead@gmail.com>
+
+	PR c++/114868
+	* g++.dg/modules/using-15_a.C: New test.
+	* g++.dg/modules/using-15_b.C: New test.
+	* g++.dg/modules/using-15_c.C: New test.
+
+2024-05-24  Nathaniel Shead  <nathanieloshead@gmail.com>
+
+	PR c++/105320
+	PR c++/114275
+	* g++.dg/modules/tpl-friend-10_a.C: New test.
+	* g++.dg/modules/tpl-friend-10_b.C: New test.
+	* g++.dg/modules/tpl-friend-10_c.C: New test.
+	* g++.dg/modules/tpl-friend-10_d.C: New test.
+	* g++.dg/modules/tpl-friend-11_a.C: New test.
+	* g++.dg/modules/tpl-friend-11_b.C: New test.
+	* g++.dg/modules/tpl-friend-12_a.C: New test.
+	* g++.dg/modules/tpl-friend-12_b.C: New test.
+	* g++.dg/modules/tpl-friend-12_c.C: New test.
+	* g++.dg/modules/tpl-friend-12_d.C: New test.
+	* g++.dg/modules/tpl-friend-12_e.C: New test.
+	* g++.dg/modules/tpl-friend-12_f.C: New test.
+	* g++.dg/modules/tpl-friend-13_a.C: New test.
+	* g++.dg/modules/tpl-friend-13_b.C: New test.
+	* g++.dg/modules/tpl-friend-13_c.C: New test.
+	* g++.dg/modules/tpl-friend-13_d.C: New test.
+	* g++.dg/modules/tpl-friend-13_e.C: New test.
+	* g++.dg/modules/tpl-friend-13_f.C: New test.
+	* g++.dg/modules/tpl-friend-13_g.C: New test.
+	* g++.dg/modules/tpl-friend-14_a.C: New test.
+	* g++.dg/modules/tpl-friend-14_b.C: New test.
+	* g++.dg/modules/tpl-friend-14_c.C: New test.
+	* g++.dg/modules/tpl-friend-14_d.C: New test.
+	* g++.dg/modules/tpl-friend-9.C: New test.
+
+2024-05-24  Nathaniel Shead  <nathanieloshead@gmail.com>
+
+	Backported from master:
+	2024-04-30  Nathaniel Shead  <nathanieloshead@gmail.com>
+
+	* g++.dg/modules/enum-12.C: Update error message.
+	* g++.dg/modules/friend-5_b.C: Likewise.
+	* g++.dg/modules/shadow-1_b.C: Likewise.
+
+2024-05-23  Martin Jambor  <mjambor@suse.cz>
+
+	Backported from master:
+	2024-05-09  Martin Jambor  <mjambor@suse.cz>
+
+	* g++.dg/tree-ssa/pr109849.C: Also check that the aggeegate store
+	to cur disappears.
+	* gcc.dg/tree-ssa/ssa-dse-26.c: Instead of relying on DSE,
+	check that the unwanted stores were removed at early SRA time.
+
+2024-05-22  Marek Polacek  <polacek@redhat.com>
+
+	Backported from master:
+	2024-05-09  Marek Polacek  <polacek@redhat.com>
+
+	PR c++/114983
+	* g++.dg/warn/Wsizeof-array-div3.C: New test.
+
+2024-05-22  Torbjörn SVENSSON  <torbjorn.svensson@foss.st.com>
+
+	Backported from master:
+	2024-05-22  Torbjörn SVENSSON  <torbjorn.svensson@foss.st.com>
+
+	* gcc.target/arm/cmse/extend-param.c: Add regression test. Add
+	-fshort-enums.
+	* gcc.target/arm/cmse/extend-return.c: Add -fshort-enums option.
+
+2024-05-22  Eric Botcazou  <ebotcazou@adacore.com>
+
+	* g++.dg/opt/fmo1.C: New test.
+
+2024-05-22  Jakub Jelinek  <jakub@redhat.com>
+
+	Backported from master:
+	2024-05-22  Jakub Jelinek  <jakub@redhat.com>
+
+	PR tree-optimization/115152
+	* gcc.dg/pr115152.c: New test.
+
+2024-05-22  Jakub Jelinek  <jakub@redhat.com>
+
+	Backported from master:
+	2024-05-22  Jakub Jelinek  <jakub@redhat.com>
+
+	PR sanitizer/115172
+	* gcc.dg/asan/pr115172.c: New test.
+
+2024-05-22  Haochen Jiang  <haochen.jiang@intel.com>
+
+	PR target/115069
+	* gcc.target/i386/pr115069.c: New.
+
+2024-05-21  Patrick Palka  <ppalka@redhat.com>
+
+	Backported from master:
+	2024-05-21  Patrick Palka  <ppalka@redhat.com>
+
+	PR c++/115139
+	* g++.dg/template/non-dependent33.C: New test.
+
+2024-05-21  Harald Anlauf  <anlauf@gmx.de>
+
+	Backported from master:
+	2024-05-11  Harald Anlauf  <anlauf@gmx.de>
+
+	PR fortran/115039
+	* gfortran.dg/statement_function_5.f90: New test.
+
+2024-05-21  Andrew Pinski  <quic_apinski@quicinc.com>
+
+	Backported from master:
+	2024-05-21  Andrew Pinski  <quic_apinski@quicinc.com>
+
+	PR tree-optimization/115154
+	* c-c++-common/ubsan/signed1bitfield-1.c: New test.
+	* gcc.c-torture/execute/signed1bitfield-1.c: New test.
+
 2024-05-20  Andrew Pinski  <quic_apinski@quicinc.com>
 
 	Backported from master:
