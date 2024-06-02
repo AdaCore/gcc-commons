@@ -14,7 +14,7 @@ main (int argc, char **argv)
   int64x2_t int64x2_a = vreinterpretq_s64_u64 (baseq_a);
 
   /* { dg-error "lane -1 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmlsl_lane_s32 (int64x2_a, int32x2_b, int32x2_c, -1);
+  int64x2_t tmp0 = vqdmlsl_lane_s32 (int64x2_a, int32x2_b, int32x2_c, -1);
   /* { dg-error "lane 2 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqdmlsl_lane_s32 (int64x2_a, int32x2_b, int32x2_c, 2);
+  int64x2_t tmp1 = vqdmlsl_lane_s32 (int64x2_a, int32x2_b, int32x2_c, 2);
 }

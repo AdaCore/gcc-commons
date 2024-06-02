@@ -284,7 +284,9 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 
   /* Verify TBAA compatibility.  Take care of alias set 0 and the fact that
      we make ptr_type_node to TBAA compatible with every other type.  */
-  if (type_with_alias_set_p (type) && type_with_alias_set_p (prevailing_type))
+  if (flag_strict_aliasing
+      && type_with_alias_set_p (type)
+      && type_with_alias_set_p (prevailing_type))
     {
       alias_set_type set1 = get_alias_set (type);
       alias_set_type set2 = get_alias_set (prevailing_type);

@@ -11,7 +11,7 @@ main (int argc, char **argv)
   int16x4_t int16x4_b = vreinterpret_s16_u64 (base_b);
 
   /* { dg-error "lane -1 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmulh_lane_s16 (int16x4_a, int16x4_b, -1);
+  int16x4_t tmp0 = vqdmulh_lane_s16 (int16x4_a, int16x4_b, -1);
   /* { dg-error "lane 4 out of range 0 - 3" "" {target *-*-*} 0 } */
-  vqdmulh_lane_s16 (int16x4_a, int16x4_b, 4);
+  int16x4_t tmp1 = vqdmulh_lane_s16 (int16x4_a, int16x4_b, 4);
 }

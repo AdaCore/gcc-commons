@@ -6,11 +6,17 @@ extern volatile int y;
 double
 foo (double a, int x)
 {
-  while (x--)
-    {
-      y++;
-      a += 1.0 / 0.0;
-    }
+  try {
+    while (x--)
+      {
+        y++;
+        a += 1.0 / 0.0;
+      }
+  }
+  catch (...) {
+    a = __builtin_nan ("");
+  }
+
   return a;
 }
 

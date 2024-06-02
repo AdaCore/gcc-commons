@@ -629,3 +629,7 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #endif
 
 #endif /* _FLOAT_H___ */
+
+#ifdef __MINGW32__
+#include_next <float.h>
+#endif
