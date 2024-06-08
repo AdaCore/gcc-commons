@@ -463,4 +463,7 @@ extern rtx reload_adjust_reg_for_mode (rtx, machine_mode);
 /* Allocate or grow the reg_equiv tables, initializing new entries to 0.  */
 extern void grow_reg_equivs (void);
 
+/* Return true if the location of the no-op INSN needs to be preserved.  */
+extern bool preserve_location_for_nop (rtx_insn *);
+
 #endif /* GCC_RELOAD_H */

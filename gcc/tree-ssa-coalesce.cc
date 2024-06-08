@@ -176,13 +176,18 @@ coalesce_cost_bb (basic_block bb)
 static inline int
 coalesce_cost_edge (edge e)
 {
+  if (e->flags & EDGE_ABNORMAL)
+    return MUST_COALESCE_COST;
+
+  /* If we are preserving the control flow, make the base penalty for
+     altering the CFG very high.  */
+  const int base_penalty = flag_preserve_control_flow ? 10 : 1;
   int mult = 1;
 
   /* Inserting copy on critical edge costs more than inserting it elsewhere.  */
   if (EDGE_CRITICAL_P (e))
-    mult = 2;
-  if (e->flags & EDGE_ABNORMAL)
-    return MUST_COALESCE_COST;
+    mult = 2 * base_penalty;
+
   if (e->flags & EDGE_EH)
     {
       edge e2;
@@ -193,15 +198,15 @@ coalesce_cost_edge (edge e)
 	    /* Putting code on EH edge that leads to BB
 	       with multiple predecestors imply splitting of
 	       edge too.  */
-	    if (mult < 2)
-	      mult = 2;
+	    mult = 2 * base_penalty;
+
 	    /* If there are multiple EH predecestors, we
 	       also copy EH regions and produce separate
 	       landing pad.  This is expensive.  */
 	    if (e2->flags & EDGE_EH)
 	      {
-	        mult = 5;
-	        break;
+		mult = 5 * base_penalty;
+		break;
 	      }
 	  }
     }

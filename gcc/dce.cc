@@ -604,6 +604,13 @@ delete_unmarked_insns (void)
 	  else if (marked_insn_p (insn))
 	    continue;
 
+	  /* If we are preserving the control flow of the source code,
+	     do not delete NOPs created to carry source locations.  */
+	  else if (flag_preserve_control_flow
+		   && INSN_P (insn)
+		   && PATTERN (insn) == const0_rtx)
+	    continue;
+
 	  /* Beware that reaching a dbg counter limit here can result
 	     in miscompiled file.  This occurs when a group of insns
 	     must be deleted together, typically because the kept insn

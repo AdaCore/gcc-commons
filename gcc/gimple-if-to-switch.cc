@@ -482,7 +482,8 @@ public:
   bool gate (function *) final override
   {
     return (jump_table_cluster::is_enabled ()
-	    || bit_test_cluster::is_enabled ());
+	    || bit_test_cluster::is_enabled ())
+	   && !flag_preserve_control_flow;
   }
 
   unsigned int execute (function *) final override;

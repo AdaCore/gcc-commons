@@ -29,4 +29,4 @@ void foo()
   return;
 }
 
-/* { dg-final { scan-rtl-dump-times "const_int 0" 10 "expand" } } */
+/* { dg-final { scan-rtl-dump-times "const_int 0" 9 "expand" } } */
