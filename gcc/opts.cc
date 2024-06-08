@@ -1560,7 +1560,37 @@ void diagnose_options (gcc_options *opts, gcc_options *opts_set,
       opts->x_flag_reorder_blocks = 1;
     }
 
+  /* Disable control-flow altering passes when requested to do so.  */
+  if (opts->x_flag_preserve_control_flow)
+    {
+      /* -fpreserve-control-flow is supposed to be orthogonal to the
+	 optimization level.  However it is untested at -O2 or above.  */
+      if (opts->x_optimize > 1)
+	{
+	  inform (input_location,
+		  "%<-fpreserve-control-flow%> is not supported at %<-O2%> "
+		  "or above");
+	  opts->x_flag_preserve_control_flow = 0;
+	}
+      else
+	{
+	  opts->x_flag_branch_on_count_reg = 0;
+	  opts->x_flag_if_conversion = 0;
+	  opts->x_flag_if_conversion2 = 0;
+	  opts->x_flag_reorder_blocks = 0;
+	  opts->x_flag_shrink_wrap = 0;
+	  opts->x_flag_ssa_phiopt = 0;
+	  opts->x_flag_thread_jumps = 0;
+	  opts->x_flag_tree_cselim = 0;
+	  opts->x_flag_tree_ch = 0;
+	  opts->x_flag_tree_dom = 0;
+	  opts->x_flag_tree_sink = 0;
 
+	  /* We also want to preserve calls to empty functions.  */
+	  opts->x_flag_ipa_modref = 0;
+	  opts->x_flag_ipa_pure_const = 0;
+	}
+    }
 }
 
 #define LEFT_COLUMN	27

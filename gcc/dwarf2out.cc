@@ -32816,9 +32816,12 @@ dwarf2out_finish (const char *filename)
       output_addr_table ();
     }
 
-  /* Output the main compilation unit if non-empty or if .debug_macinfo
-     or .debug_macro will be emitted.  */
-  output_comp_unit (comp_unit_die (), have_macinfo,
+  /* Output the main compilation unit if non-empty, if .debug_macinfo and
+     .debug_macro sections are needed, or if control-flow-preservation is
+     requested as we need maximum visiblility on what an executable contains
+     in this case.  */
+  output_comp_unit (comp_unit_die (),
+		    have_macinfo || flag_preserve_control_flow,
 		    dwarf_split_debug_info ? checksum : NULL);
 
   if (dwarf_split_debug_info && info_section_emitted)

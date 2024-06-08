@@ -5007,7 +5007,9 @@ determine_group_iv_cost_address (struct ivopts_data *data,
   sum_cost = cost;
   if (!sum_cost.infinite_cost_p () && cand->ainc_use == use)
     {
-      if (can_autoinc)
+      /* If we are preserving the control flow, do not use autoincrement since
+	 this may change the order between the use and update of the IV.  */
+      if (can_autoinc && !flag_preserve_control_flow)
 	sum_cost -= cand->cost_step;
       /* If we generated the candidate solely for exploiting autoincrement
 	 opportunities, and it turns out it can't be used, set the cost to

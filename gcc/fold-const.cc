@@ -3058,11 +3058,19 @@ combine_comparisons (location_t loc,
 
   switch (code)
     {
-    case TRUTH_AND_EXPR: case TRUTH_ANDIF_EXPR:
+    case TRUTH_ANDIF_EXPR:
+      if (flag_preserve_control_flow)
+	return NULL_TREE;
+      /* Fall through.  */
+    case TRUTH_AND_EXPR:
       compcode = lcompcode & rcompcode;
       break;
 
-    case TRUTH_OR_EXPR: case TRUTH_ORIF_EXPR:
+    case TRUTH_ORIF_EXPR:
+      if (flag_preserve_control_flow)
+	return NULL_TREE;
+      /* Fall through.  */
+    case TRUTH_OR_EXPR:
       compcode = lcompcode | rcompcode;
       break;
 
@@ -4684,6 +4692,11 @@ fold_truth_not_expr (location_t loc, tree arg)
 			 invert_truthvalue_loc (loc2, TREE_OPERAND (arg, 1)));
 
     case TRUTH_NOT_EXPR:
+      /* !!bool_var becomes bool_var.  But not if we're preserving control
+	 flow since the operator can carry the location of the branch.  */
+      if (TREE_CODE (type) == BOOLEAN_TYPE && flag_preserve_control_flow)
+	return build2_loc (loc, NE_EXPR, type, TREE_OPERAND (arg, 0),
+			   constant_boolean_node (0, type));
       return TREE_OPERAND (arg, 0);
 
     case COND_EXPR:
@@ -6262,6 +6275,10 @@ fold_range_test (location_t loc, enum tree_code code, tree type,
   if (!INTEGRAL_TYPE_P (type))
     return 0;
 
+  if ((code == TRUTH_ANDIF_EXPR || code == TRUTH_ORIF_EXPR)
+      && flag_preserve_control_flow)
+    return NULL_TREE;
+
   lhs = make_range (op0, &in0_p, &low0, &high0, &strict_overflow_p);
   /* If op0 is known true or false and this is a short-circuiting
      operation we must not merge with op1 since that makes side-effects
@@ -6500,6 +6517,10 @@ fold_truth_andor_1 (location_t loc, enum tree_code code, tree truth_type,
 	    return result;
 	}
     }
+
+  if ((code == TRUTH_ORIF_EXPR || code == TRUTH_ANDIF_EXPR)
+      && flag_preserve_control_flow)
+    return NULL_TREE;
 
   code = ((code == TRUTH_AND_EXPR || code == TRUTH_ANDIF_EXPR)
 	  ? TRUTH_AND_EXPR : TRUTH_OR_EXPR);
@@ -9608,8 +9629,9 @@ fold_truth_andor (location_t loc, enum tree_code code, tree type,
      ANDIF and ORIF operators.  If B contains side effects, this
      might change the truth-value of A.  */
   if (TREE_CODE (arg0) == TREE_CODE (arg1)
-      && (TREE_CODE (arg0) == TRUTH_ANDIF_EXPR
-	  || TREE_CODE (arg0) == TRUTH_ORIF_EXPR
+      && (((TREE_CODE (arg0) == TRUTH_ANDIF_EXPR
+	    || TREE_CODE (arg0) == TRUTH_ORIF_EXPR)
+	  && !flag_preserve_control_flow)
 	  || TREE_CODE (arg0) == TRUTH_AND_EXPR
 	  || TREE_CODE (arg0) == TRUTH_OR_EXPR)
       && ! TREE_SIDE_EFFECTS (TREE_OPERAND (arg0, 1)))
@@ -9647,16 +9669,18 @@ fold_truth_andor (location_t loc, enum tree_code code, tree type,
   if ((tem = fold_range_test (loc, code, type, op0, op1)) != 0)
     return tem;
 
-  if ((code == TRUTH_ANDIF_EXPR && TREE_CODE (arg0) == TRUTH_ORIF_EXPR)
-      || (code == TRUTH_ORIF_EXPR && TREE_CODE (arg0) == TRUTH_ANDIF_EXPR))
+  if (((code == TRUTH_ANDIF_EXPR && TREE_CODE (arg0) == TRUTH_ORIF_EXPR)
+       || (code == TRUTH_ORIF_EXPR && TREE_CODE (arg0) == TRUTH_ANDIF_EXPR))
+      && !flag_preserve_control_flow)
     {
       tem = merge_truthop_with_opposite_arm (loc, arg0, arg1, true);
       if (tem)
 	return fold_build2_loc (loc, code, type, tem, arg1);
     }
 
-  if ((code == TRUTH_ANDIF_EXPR && TREE_CODE (arg1) == TRUTH_ORIF_EXPR)
-      || (code == TRUTH_ORIF_EXPR && TREE_CODE (arg1) == TRUTH_ANDIF_EXPR))
+  if (((code == TRUTH_ANDIF_EXPR && TREE_CODE (arg1) == TRUTH_ORIF_EXPR)
+       || (code == TRUTH_ORIF_EXPR && TREE_CODE (arg1) == TRUTH_ANDIF_EXPR))
+      && !flag_preserve_control_flow)
     {
       tem = merge_truthop_with_opposite_arm (loc, arg1, arg0, false);
       if (tem)
@@ -9681,9 +9705,10 @@ fold_truth_andor (location_t loc, enum tree_code code, tree type,
   if (logical_op_non_short_circuit
       && !sanitize_coverage_p ()
       && (code == TRUTH_AND_EXPR
-          || code == TRUTH_ANDIF_EXPR
-          || code == TRUTH_OR_EXPR
-          || code == TRUTH_ORIF_EXPR))
+	  || code == TRUTH_ANDIF_EXPR
+	  || code == TRUTH_OR_EXPR
+	  || code == TRUTH_ORIF_EXPR)
+      && !flag_preserve_control_flow)
     {
       enum tree_code ncode, icode;
 
@@ -12999,6 +13024,7 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
 
          Also try swapping the arguments and inverting the conditional.  */
       if (COMPARISON_CLASS_P (arg0)
+	  && !flag_preserve_control_flow
 	  && operand_equal_for_comparison_p (TREE_OPERAND (arg0, 0), op1)
 	  && !HONOR_SIGNED_ZEROS (op1))
 	{
@@ -13011,6 +13037,7 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
 	}
 
       if (COMPARISON_CLASS_P (arg0)
+	  && !flag_preserve_control_flow
 	  && operand_equal_for_comparison_p (TREE_OPERAND (arg0, 0), op2)
 	  && !HONOR_SIGNED_ZEROS (op2))
 	{
@@ -13046,6 +13073,7 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
 				 : (integer_onep (op1)
 				    && !VECTOR_TYPE_P (type)))
 	  && integer_zerop (op2)
+	  && !flag_preserve_control_flow
 	  /* If we try to convert OP0 to our type, the
 	     call to fold will try to move the conversion inside
 	     a COND, which will recurse.  In that case, the COND_EXPR
@@ -13059,6 +13087,7 @@ fold_ternary_loc (location_t loc, enum tree_code code, tree type,
 	  && code == COND_EXPR
 	  && integer_onep (op2)
 	  && !VECTOR_TYPE_P (type)
+	  && !flag_preserve_control_flow
 	  && truth_value_p (TREE_CODE (arg0)))
 	return fold_convert_loc (loc, type,
 				 invert_truthvalue_loc (loc, arg0));

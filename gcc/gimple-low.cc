@@ -25,6 +25,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "tree.h"
 #include "gimple.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "fold-const.h"
 #include "tree-nested.h"
 #include "calls.h"
@@ -1209,8 +1210,8 @@ lower_gimple_return (gimple_stmt_iterator *gsi, struct lower_data *data)
 
   /* Generate a goto statement and remove the return statement.  */
  found:
-  /* When not optimizing, make sure user returns are preserved.  */
-  if (!optimize && gimple_has_location (stmt))
+  /* When not optimizing CFG, make sure user returns are preserved.  */
+  if (!optimize_cfg && gimple_has_location (stmt))
     DECL_ARTIFICIAL (tmp_rs.label) = 0;
   t = gimple_build_goto (tmp_rs.label);
   /* location includes block.  */

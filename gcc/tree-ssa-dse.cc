@@ -24,6 +24,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "rtl.h"
 #include "tree.h"
 #include "gimple.h"
+#include "cfghooks.h"
 #include "tree-pass.h"
 #include "ssa.h"
 #include "gimple-pretty-print.h"
@@ -1469,7 +1470,7 @@ dse_optimize_call (gimple_stmt_iterator *gsi, sbitmap live_bytes)
    is used precisely once by a later store to the same location which
    post dominates the first store, then the first store is dead.  */
 
-static void
+static bool
 dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 {
   gimple *stmt = gsi_stmt (*gsi);
@@ -1478,7 +1479,7 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
   if (gimple_has_volatile_ops (stmt)
       && (!gimple_clobber_p (stmt)
 	  || TREE_CODE (gimple_assign_lhs (stmt)) != MEM_REF))
-    return;
+    return false;
 
   ao_ref ref;
   /* If this is not a store we can still remove dead call using
@@ -1486,10 +1487,7 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
      to a conservative may-def since we are looking for followup stores
      to kill all of it.  */
   if (!initialize_ao_ref_for_dse (stmt, &ref, true))
-    {
-      dse_optimize_call (gsi, live_bytes);
-      return;
-    }
+    return dse_optimize_call (gsi, live_bytes);
 
   /* We know we have virtual definitions.  We can handle assignments and
      some builtin calls.  */
@@ -1514,7 +1512,7 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 	    if (integer_zerop (size))
 	      {
 		delete_dead_or_redundant_call (gsi, "dead");
-		return;
+		return true;
 	      }
 
 	    /* If this is a memset call that initializes an object
@@ -1532,30 +1530,33 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 					       byte_tracking_enabled,
 					       live_bytes);
 	    if (store_status == DSE_STORE_LIVE)
-	      return;
+	      return false;
 
 	    if (store_status == DSE_STORE_MAYBE_PARTIAL_DEAD)
 	      {
 		maybe_trim_memstar_call (&ref, live_bytes, stmt);
-		return;
+		return false;
 	      }
 
 	    if (store_status == DSE_STORE_DEAD)
-	      delete_dead_or_redundant_call (gsi, "dead");
-	    return;
+	      {
+		delete_dead_or_redundant_call (gsi, "dead");
+		return true;
+	      }
+
+	    return false;
 	  }
 
 	case BUILT_IN_CALLOC:
 	  /* We already know the arguments are integer constants.  */
 	  dse_optimize_redundant_stores (stmt);
-	  return;
+	  return false;
 
 	default:
-	  return;
+	  return false;
 	}
     }
-  else if (is_gimple_call (stmt)
-	   && gimple_call_internal_p (stmt))
+  else if (is_gimple_call (stmt) && gimple_call_internal_p (stmt))
     {
       switch (gimple_call_internal_fn (stmt))
 	{
@@ -1566,8 +1567,12 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 	    enum dse_store_status store_status;
 	    store_status = dse_classify_store (&ref, stmt, false, live_bytes);
 	    if (store_status == DSE_STORE_DEAD)
-	      delete_dead_or_redundant_call (gsi, "dead");
-	    return;
+	      {
+		delete_dead_or_redundant_call (gsi, "dead");
+		return true;
+	      }
+
+	    return false;
 	  }
 	default:;
 	}
@@ -1596,12 +1601,12 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 					 byte_tracking_enabled,
 					 live_bytes, &by_clobber_p);
       if (store_status == DSE_STORE_LIVE)
-	return;
+	return false;
 
       if (store_status == DSE_STORE_MAYBE_PARTIAL_DEAD)
 	{
 	  maybe_trim_partially_dead_store (&ref, live_bytes, stmt);
-	  return;
+	  return false;
 	}
     }
 
@@ -1609,9 +1614,8 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 
   /* But only remove *this_2(D) ={v} {CLOBBER} if killed by
      another clobber stmt.  */
-  if (gimple_clobber_p (stmt)
-      && !by_clobber_p)
-    return;
+  if (gimple_clobber_p (stmt) && !by_clobber_p)
+    return false;
 
   if (is_gimple_call (stmt)
       && (gimple_has_side_effects (stmt)
@@ -1620,14 +1624,14 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
     {
       /* See if we can remove complete call.  */
       if (dse_optimize_call (gsi, live_bytes))
-	return;
+	return true;
       /* Make sure we do not remove a return slot we cannot reconstruct
 	 later.  */
       if (gimple_call_return_slot_opt_p (as_a <gcall *>(stmt))
 	  && (TREE_ADDRESSABLE (TREE_TYPE (gimple_call_fntype (stmt)))
 	      || !poly_int_tree_p
 		    (TYPE_SIZE (TREE_TYPE (gimple_call_fntype (stmt))))))
-	return;
+	return false;
       if (dump_file && (dump_flags & TDF_DETAILS))
 	{
 	  fprintf (dump_file, "  Deleted dead store in call LHS: ");
@@ -1636,11 +1640,17 @@ dse_optimize_stmt (function *fun, gimple_stmt_iterator *gsi, sbitmap live_bytes)
 	}
       gimple_call_set_lhs (stmt, NULL_TREE);
       update_stmt (stmt);
+      return false;
     }
   else if (!stmt_could_throw_p (fun, stmt)
 	   || fun->can_delete_dead_exceptions)
-    delete_dead_or_redundant_assignment (gsi, "dead", need_eh_cleanup,
-					 need_ab_cleanup);
+    {
+      delete_dead_or_redundant_assignment (gsi, "dead", need_eh_cleanup,
+					  need_ab_cleanup);
+      return true;
+    }
+  else
+    return false;
 }
 
 namespace {
@@ -1705,14 +1715,16 @@ pass_dse::execute (function *fun)
   for (int i = n; i != 0; --i)
     {
       basic_block bb = BASIC_BLOCK_FOR_FN (fun, rpo[i-1]);
+      location_t last_location = UNKNOWN_LOCATION;
       gimple_stmt_iterator gsi;
 
       for (gsi = gsi_last_bb (bb); !gsi_end_p (gsi);)
 	{
 	  gimple *stmt = gsi_stmt (gsi);
+	  bool removed_stmt = false;
 
 	  if (gimple_vdef (stmt))
-	    dse_optimize_stmt (fun, &gsi, live_bytes);
+	    removed_stmt = dse_optimize_stmt (fun, &gsi, live_bytes);
 	  else if (def_operand_p
 		     def_p = single_ssa_def_operand (stmt, SSA_OP_DEF))
 	    {
@@ -1732,10 +1744,15 @@ pass_dse::execute (function *fun)
 		    }
 		  if (gsi_remove (&gsi, true) && need_eh_cleanup)
 		    bitmap_set_bit (need_eh_cleanup, bb->index);
+		  removed_stmt = true;
 		  release_defs (stmt);
 		  released_def = true;
 		}
 	    }
+	  if (removed_stmt
+	      && last_location == UNKNOWN_LOCATION
+	      && useful_location_p (cfun, gimple_location (stmt)))
+	    last_location = gimple_location (stmt);
 	  if (gsi_end_p (gsi))
 	    gsi = gsi_last_bb (bb);
 	  else
@@ -1762,6 +1779,16 @@ pass_dse::execute (function *fun)
 	}
       if (removed_phi && gimple_seq_empty_p (phi_nodes (bb)))
 	todo |= TODO_cleanup_cfg;
+      /* If we are preserving the control flow and there is no more real insns
+	 in the block, put the last recorded location onto the fallthru edge
+	 to preserve it as well as the debug insns the block may contain.  */
+      edge e;
+      if (flag_preserve_control_flow
+	  && empty_block_p (bb)
+	  && last_location != UNKNOWN_LOCATION
+	  && (e = find_fallthru_edge (bb->succs))
+	  && LOCATION_LOCUS (e->goto_locus) == UNKNOWN_LOCATION)
+	e->goto_locus = last_location;
     }
   free (rpo);
 

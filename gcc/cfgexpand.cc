@@ -73,6 +73,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "tree-ssa-address.h"
 #include "output.h"
 #include "builtins.h"
+#include "flags.h"
 #include "opts.h"
 #include "rtl-iter.h"
 
@@ -7394,7 +7395,13 @@ pass_expand::execute (function *fun)
      ???  We cannot remove trivially dead insns here as for example
      the DRAP reg on i?86 is not magically live at this point.
      gcc.c-torture/execute/ipa-sra-2.c execution, -Os -m32 fails otherwise.  */
-  cleanup_cfg (CLEANUP_NO_INSN_DEL);
+  if (optimize_cfg)
+    cleanup_cfg (CLEANUP_NO_INSN_DEL);
+  else
+    {
+      delete_unreachable_blocks ();
+      compact_blocks ();
+    }
 
   checking_verify_flow_info ();
 

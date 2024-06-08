@@ -60,6 +60,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "expr.h"
 #include "cfgloop.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "print-rtl.h"
 #include "rtl-iter.h"
 #include "gimplify.h"
@@ -801,27 +802,19 @@ loc_equal (location_t loc1, location_t loc2)
 }
 
 /* Return true if the single edge between blocks A and B is the only place
-   in RTL which holds some unique locus.  */
+   in RTL which holds some unique locus.  If SKIP_A is true, we don't look
+   into block A itself.  */
 
-static bool
-unique_locus_on_edge_between_p (basic_block a, basic_block b)
+bool
+unique_locus_on_edge_between_p (basic_block a, basic_block b, bool skip_a)
 {
   const location_t goto_locus = EDGE_SUCC (a, 0)->goto_locus;
   rtx_insn *insn, *end;
 
-  if (LOCATION_LOCUS (goto_locus) == UNKNOWN_LOCATION)
+  if (!useful_location_p (cfun, goto_locus))
     return false;
 
-  /* First scan block A backward.  */
-  insn = BB_END (a);
-  end = PREV_INSN (BB_HEAD (a));
-  while (insn != end && (!NONDEBUG_INSN_P (insn) || !INSN_HAS_LOCATION (insn)))
-    insn = PREV_INSN (insn);
-
-  if (insn != end && loc_equal (INSN_LOCATION (insn), goto_locus))
-    return false;
-
-  /* Then scan block B forward.  */
+  /* First scan block B forward.  */
   insn = BB_HEAD (b);
   if (insn)
     {
@@ -834,6 +827,52 @@ unique_locus_on_edge_between_p (basic_block a, basic_block b)
 	return false;
     }
 
+  /* If optimization is enabled, things may be moved around so also scan the
+     single successor of block B (if any) forward.  */
+  if (optimize && single_succ_p (b))
+    {
+      basic_block c = single_succ (b);
+
+      /* If B is the end of function's extended block, A (most likely) ends
+	 with a user RETURN.  If the function returns a value, there will be
+	 insns in block A with the same locus, but they might be optimized
+	 out later, so pretend that the RETURN holds a unique locus.  */
+      if (insn
+	  && INSN_P (insn)
+	  && GET_CODE (PATTERN (insn)) != USE
+	  && LOCATION_LOCUS (INSN_LOCATION (insn)) == cfun->function_end_locus
+	  && (c == EXIT_BLOCK_PTR_FOR_FN (cfun)
+	      || (single_succ_p (c)
+		  && single_succ (c) == EXIT_BLOCK_PTR_FOR_FN (cfun))))
+	return true;
+
+      if (c != EXIT_BLOCK_PTR_FOR_FN (cfun))
+	{
+	  insn = BB_HEAD (c);
+	  end = NEXT_INSN (BB_END (c));
+
+	  while (insn != end && !NONDEBUG_INSN_P (insn))
+	    insn = NEXT_INSN (insn);
+
+	  if (insn != end && INSN_HAS_LOCATION (insn)
+	      && loc_equal (INSN_LOCATION (insn), goto_locus))
+	    return false;
+	}
+    }
+
+  /* Then scan block A backward.  */
+  if (!skip_a)
+    {
+      insn = BB_END (a);
+      end = PREV_INSN (BB_HEAD (a));
+      while (insn != end
+	     && (!NONDEBUG_INSN_P (insn) || !INSN_HAS_LOCATION (insn)))
+	insn = PREV_INSN (insn);
+
+      if (insn != end && loc_equal (INSN_LOCATION (insn), goto_locus))
+	return false;
+    }
+
   return true;
 }
 
@@ -843,7 +882,7 @@ unique_locus_on_edge_between_p (basic_block a, basic_block b)
 static void
 emit_nop_for_unique_locus_between (basic_block a, basic_block b)
 {
-  if (!unique_locus_on_edge_between_p (a, b))
+  if (!unique_locus_on_edge_between_p (a, b, false))
     return;
 
   BB_END (a) = emit_insn_after_noloc (gen_nop (), BB_END (a), a);
@@ -922,9 +961,9 @@ rtl_merge_blocks (basic_block a, basic_block b)
   BB_HEAD (b) = b_empty ? NULL : b_head;
   delete_insn_chain (del_first, del_last, true);
 
-  /* If not optimizing, preserve the locus of the single edge between
+  /* If not optimizing CFG, preserve the locus of the single edge between
      blocks A and B if necessary by emitting a nop.  */
-  if (!optimize
+  if (!optimize_cfg
       && !forward_edge_locus
       && !DECL_IGNORED_P (current_function_decl))
     {
@@ -4149,8 +4188,8 @@ fixup_reorder_chain (void)
     }
 
   /* Ensure goto_locus from edges has some instructions with that locus in RTL
-     when not optimizing.  */
-  if (!optimize && !DECL_IGNORED_P (current_function_decl))
+     when not optimizing CFG.  */
+  if (!optimize_cfg && !DECL_IGNORED_P (current_function_decl))
     FOR_EACH_BB_FN (bb, cfun)
       {
         edge e;
@@ -4921,9 +4960,9 @@ cfg_layout_merge_blocks (basic_block a, basic_block b)
     try_redirect_by_replacing_jump (EDGE_SUCC (a, 0), b, true);
   gcc_assert (!JUMP_P (BB_END (a)));
 
-  /* If not optimizing, preserve the locus of the single edge between
+  /* If not optimizing CFG, preserve the locus of the single edge between
      blocks A and B if necessary by emitting a nop.  */
-  if (!optimize
+  if (!optimize_cfg
       && !forward_edge_locus
       && !DECL_IGNORED_P (current_function_decl))
     emit_nop_for_unique_locus_between (a, b);

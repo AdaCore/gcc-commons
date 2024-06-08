@@ -1515,6 +1515,8 @@ eliminate_unnecessary_stmts (bool aggressive)
 
   while (h.length ())
     {
+      location_t last_location = UNKNOWN_LOCATION;
+
       bb = h.pop ();
 
       /* Remove dead statements.  */
@@ -1596,7 +1598,13 @@ eliminate_unnecessary_stmts (bool aggressive)
 		    }
 		}
 	      if (!is_gimple_debug (stmt))
-		something_changed = true;
+		{
+		  if (last_location == UNKNOWN_LOCATION
+		      && useful_location_p (cfun, gimple_location (stmt)))
+		    last_location = gimple_location (stmt);
+
+		  something_changed = true;
+		}
 	      remove_dead_stmt (&gsi, bb, to_remove_edges);
 	      continue;
 	    }
@@ -1682,6 +1690,9 @@ eliminate_unnecessary_stmts (bool aggressive)
 		 debug-bind stmts.  */
 	      tree var = gimple_debug_bind_get_var (stmt);
 	      if (TREE_CODE (var) != DEBUG_EXPR_DECL
+		  && !(flag_preserve_control_flow
+		       && gimple_has_location (stmt)
+		       && useful_location_p (cfun, gimple_location (stmt)))
 		  && !bitmap_set_bit (debug_seen, DECL_UID (var)))
 		remove_dead_stmt (&gsi, bb, to_remove_edges);
 	      continue;
@@ -1700,6 +1711,18 @@ eliminate_unnecessary_stmts (bool aggressive)
 
       /* Remove dead PHI nodes.  */
       something_changed |= remove_dead_phis (bb);
+
+      /* If we are preserving the control flow and there is no more real insns
+	 in the block, put the last recorded location onto the fallthru edge
+	 to preserve it as well as the debug insns the block may contain.  */
+      edge e;
+      if (flag_preserve_control_flow
+	  && something_changed
+	  && empty_block_p (bb)
+	  && last_location != UNKNOWN_LOCATION
+	  && (e = find_fallthru_edge (bb->succs))
+	  && LOCATION_LOCUS (e->goto_locus) == UNKNOWN_LOCATION)
+	e->goto_locus = last_location;
     }
 
   /* First remove queued edges.  */
@@ -2345,6 +2368,8 @@ make_pass_cd_dce (gcc::context *ctxt)
 void
 simple_dce_from_worklist (bitmap worklist, bitmap need_eh_cleanup)
 {
+  basic_block last_bb = NULL;
+  location_t last_location = UNKNOWN_LOCATION;
   int phiremoved = 0;
   int stmtremoved = 0;
   while (! bitmap_empty_p (worklist))
@@ -2422,6 +2447,7 @@ simple_dce_from_worklist (bitmap worklist, bitmap need_eh_cleanup)
 	  print_gimple_stmt (dump_file, t, 0);
 	}
       gimple_stmt_iterator gsi = gsi_for_stmt (t);
+      basic_block bb = gsi_bb (gsi);
       if (gimple_code (t) == GIMPLE_PHI)
 	{
 	  remove_phi_node (&gsi, true);
@@ -2429,11 +2455,31 @@ simple_dce_from_worklist (bitmap worklist, bitmap need_eh_cleanup)
 	}
       else
 	{
+	  if (bb != last_bb)
+	    {
+	      last_bb = bb;
+	      last_location = UNKNOWN_LOCATION;
+	    }
+	  if (last_location == UNKNOWN_LOCATION
+	      && useful_location_p (cfun, gimple_location (t)))
+	    last_location = gimple_location (t);
+
 	  unlink_stmt_vdef (t);
 	  gsi_remove (&gsi, true);
 	  release_defs (t);
 	  stmtremoved++;
 	}
+
+      /* If we are preserving the control flow and there is no more real insns
+	 in the block, put the last recorded location onto the fallthru edge
+	 to preserve it as well as the debug insns the block may contain.  */
+      edge e;
+      if (flag_preserve_control_flow
+	  && empty_block_p (bb)
+	  && last_location != UNKNOWN_LOCATION
+	  && (e = find_fallthru_edge (bb->succs))
+	  && LOCATION_LOCUS (e->goto_locus) == UNKNOWN_LOCATION)
+	e->goto_locus = last_location;
     }
   statistics_counter_event (cfun, "PHIs removed",
 			    phiremoved);
