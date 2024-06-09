@@ -1783,11 +1783,11 @@ can_move_invariant_reg (class loop *loop, struct invariant *inv, rtx reg)
   return true;
 }
 
-/* Move invariant INVNO out of the LOOP.  Returns true if this succeeds, false
-   otherwise.  */
+/* Move invariant INVNO out of the LOOP.  If CLEAR_LOC is true, also clear its
+   location.  Return true if this succeeds, false otherwise.  */
 
 static bool
-move_invariant_reg (class loop *loop, unsigned invno)
+move_invariant_reg (class loop *loop, unsigned invno, bool clear_loc)
 {
   struct invariant *inv = invariants[invno];
   struct invariant *repr = invariants[inv->eqto];
@@ -1811,7 +1811,7 @@ move_invariant_reg (class loop *loop, unsigned invno)
 	{
 	  EXECUTE_IF_SET_IN_BITMAP (inv->depends_on, 0, i, bi)
 	    {
-	      if (!move_invariant_reg (loop, i))
+	      if (!move_invariant_reg (loop, i, clear_loc))
 		goto fail;
 	    }
 	}
@@ -1847,6 +1847,8 @@ move_invariant_reg (class loop *loop, unsigned invno)
       if (JUMP_P (BB_END (preheader)))
 	preheader = split_edge (loop_preheader_edge (loop));
       reorder_insns (inv->insn, inv->insn, BB_END (preheader));
+      if (clear_loc)
+	INSN_LOCATION (inv->insn) = UNKNOWN_LOCATION;
       df_recompute_luids (preheader);
 
       /* If there is a REG_EQUAL note on the insn we just moved, and the
@@ -1863,7 +1865,7 @@ move_invariant_reg (class loop *loop, unsigned invno)
     }
   else
     {
-      if (!move_invariant_reg (loop, repr->invno))
+      if (!move_invariant_reg (loop, repr->invno, clear_loc))
 	goto fail;
       reg = repr->reg;
       regno = repr->orig_regno;
@@ -1891,17 +1893,39 @@ fail:
   return false;
 }
 
+/* Return true if BB contains no active instructions.  */
+
+static bool
+empty_bb_p (basic_block bb)
+{
+  rtx_insn *insn = BB_END (bb);
+
+  while (true)
+    {
+      if (insn == BB_HEAD (bb))
+	return true;
+      if (active_insn_p (insn))
+	return false;
+      insn = PREV_INSN (insn);
+    }
+}
+
 /* Move selected invariant out of the LOOP.  Newly created regs are marked
    in TEMPORARY_REGS.  */
 
 static void
 move_invariants (class loop *loop)
 {
+  const basic_block preheader = loop_preheader_edge (loop)->src;
+  const bool loc_from_preheader
+    = !empty_bb_p (preheader) || single_pred_p (preheader);
   struct invariant *inv;
   unsigned i;
 
+  /* We clear the location of the moved invariants unless we cannot get it from
+     the preheader to avoid having them inherit an unrelated location.  */
   FOR_EACH_VEC_ELT (invariants, i, inv)
-    move_invariant_reg (loop, i);
+    move_invariant_reg (loop, i, loc_from_preheader);
   if (flag_ira_loop_pressure && resize_reg_info ())
     {
       FOR_EACH_VEC_ELT (invariants, i, inv)

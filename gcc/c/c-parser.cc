@@ -10153,6 +10153,8 @@ c_parser_binary_expression (c_parser *parser, struct c_expr *after,
     location_t loc;
     /* The sizeof argument if expr.original_code == {PAREN_,}SIZEOF_EXPR.  */
     tree sizeof_arg;
+    /* The source location of EXPR (useful when EXPR is a DECL).  */
+    location_t expr_loc;
   } stack[NUM_PRECS];
   int sp;
   /* Location of the binary operator.  */
@@ -10248,11 +10250,14 @@ c_parser_binary_expression (c_parser *parser, struct c_expr *after,
       stack[sp - 1].expr = parser_build_binary_op (stack[sp].loc,	      \
 						   stack[sp].op,	      \
 						   stack[sp - 1].expr,	      \
-						   stack[sp].expr);	      \
+						   stack[sp - 1].expr_loc,    \
+						   stack[sp].expr,	      \
+						   stack[sp].expr_loc);	      \
     sp--;								      \
   } while (0)
   gcc_assert (!after || c_dialect_objc ());
   stack[0].loc = c_parser_peek_token (parser)->location;
+  stack[0].expr_loc = stack[0].loc;
   stack[0].expr = c_parser_cast_expression (parser, after);
   stack[0].prec = PREC_NONE;
   stack[0].sizeof_arg = c_last_sizeof_arg;
@@ -10376,6 +10381,7 @@ c_parser_binary_expression (c_parser *parser, struct c_expr *after,
 	}
       sp++;
       stack[sp].loc = binary_loc;
+      stack[sp].expr_loc = c_parser_peek_token (parser)->location;
       stack[sp].expr = c_parser_cast_expression (parser, NULL);
       stack[sp].prec = oprec;
       stack[sp].op = ocode;

@@ -466,11 +466,6 @@ emit_delay_sequence (rtx_insn *insn, const vec<rtx_insn *> &list, int length)
   rtx seq = gen_rtx_SEQUENCE (VOIDmode, seqv);
   rtx_insn *seq_insn = make_insn_raw (seq);
 
-  /* If DELAY_INSN has a location, use it for SEQ_INSN.  If DELAY_INSN does
-     not have a location, but one of the delayed insns does, we pick up a
-     location from there later.  */
-  INSN_LOCATION (seq_insn) = INSN_LOCATION (insn);
-
   /* Unlink INSN from the insn chain, so that we can put it into
      the SEQUENCE.   Remember where we want to emit SEQUENCE in AFTER.  */
   rtx_insn *after = PREV_INSN (insn);
@@ -496,12 +491,6 @@ emit_delay_sequence (rtx_insn *insn, const vec<rtx_insn *> &list, int length)
       SET_NEXT_INSN (tem) = SET_PREV_INSN (tem) = NULL;
       XVECEXP (seq, 0, i + 1) = emit_insn (tem);
 
-      /* SPARC assembler, for instance, emit warning when debug info is output
-         into the delay slot.  */
-      if (INSN_LOCATION (tem) && !INSN_LOCATION (seq_insn))
-	INSN_LOCATION (seq_insn) = INSN_LOCATION (tem);
-      INSN_LOCATION (tem) = 0;
-
       for (note = REG_NOTES (tem); note; note = next)
 	{
 	  next = XEXP (note, 1);
@@ -526,6 +515,16 @@ emit_delay_sequence (rtx_insn *insn, const vec<rtx_insn *> &list, int length)
 	}
     }
   end_sequence ();
+
+  /* If the delayed insn has no location, inherit that of the last insn in
+     the delay slot.  This can be necessary when the insns in the delay slot
+     come from before the delayed insn and having moved them has "exposed"
+     the latter to a fallthrough location.  */
+  if (!INSN_HAS_LOCATION (insn))
+    {
+      rtx_sequence *pat = as_a <rtx_sequence *> (seq);
+      INSN_LOCATION (insn) = INSN_LOCATION (pat->insn (length));
+    }
 
   /* Splice our SEQUENCE into the insn stream where INSN used to be.  */
   add_insn_after (seq_insn, after, NULL);
