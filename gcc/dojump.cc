@@ -39,16 +39,16 @@ along with GCC; see the file COPYING3.  If not see
 
 static bool prefer_and_bit_test (scalar_int_mode, int);
 static void do_jump (tree, rtx_code_label *, rtx_code_label *,
-		     profile_probability);
+		     profile_probability, location_t);
 static void do_jump_by_parts_greater (scalar_int_mode, tree, tree, int,
 				      rtx_code_label *, rtx_code_label *,
-				      profile_probability);
+				      profile_probability, location_t);
 static void do_jump_by_parts_equality (scalar_int_mode, tree, tree,
 				       rtx_code_label *, rtx_code_label *,
-				       profile_probability);
+				       profile_probability, location_t);
 static void do_compare_and_jump	(tree, tree, enum rtx_code, enum rtx_code,
 				 rtx_code_label *, rtx_code_label *,
-				 profile_probability);
+				 profile_probability, location_t);
 
 /* At the start of a function, record that we have no previously-pushed
    arguments waiting to be popped.  */
@@ -165,12 +165,13 @@ prefer_and_bit_test (scalar_int_mode mode, int bitnum)
 
 /* Subroutine of do_jump, dealing with exploded comparisons of the type
    OP0 CODE OP1 .  IF_FALSE_LABEL and IF_TRUE_LABEL like in do_jump.
-   PROB is probability of jump to if_true_label.  */
+   PROB is probability of jump to if_true_label.  LOC is the location
+   to be used for the jump, if known.  */
 
 static void
 do_jump_1 (enum tree_code code, tree op0, tree op1,
 	   rtx_code_label *if_false_label, rtx_code_label *if_true_label,
-	   profile_probability prob)
+	   profile_probability prob, location_t loc)
 {
   machine_mode mode;
   rtx_code_label *drop_through_label = 0;
@@ -188,15 +189,14 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
 		    != MODE_COMPLEX_INT);
 
         if (integer_zerop (op1))
-	  do_jump (op0, if_true_label, if_false_label,
-		   prob.invert ());
+	  do_jump (op0, if_true_label, if_false_label, prob.invert (), loc);
 	else if (is_int_mode (TYPE_MODE (inner_type), &int_mode)
 		 && !can_compare_p (EQ, int_mode, ccp_jump))
 	  do_jump_by_parts_equality (int_mode, op0, op1, if_false_label,
-				     if_true_label, prob);
+				     if_true_label, prob, loc);
         else
 	  do_compare_and_jump (op0, op1, EQ, EQ, if_false_label, if_true_label,
-			       prob);
+			       prob, loc);
         break;
       }
 
@@ -210,14 +210,14 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
 		    != MODE_COMPLEX_INT);
 
         if (integer_zerop (op1))
-	  do_jump (op0, if_false_label, if_true_label, prob);
+	  do_jump (op0, if_false_label, if_true_label, prob, loc);
 	else if (is_int_mode (TYPE_MODE (inner_type), &int_mode)
 		 && !can_compare_p (NE, int_mode, ccp_jump))
 	  do_jump_by_parts_equality (int_mode, op0, op1, if_true_label,
-				     if_false_label, prob.invert ());
+				     if_false_label, prob.invert (), loc);
         else
 	  do_compare_and_jump (op0, op1, NE, NE, if_false_label, if_true_label,
-			       prob);
+			       prob, loc);
         break;
       }
 
@@ -226,10 +226,10 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
       if (is_int_mode (mode, &int_mode)
 	  && ! can_compare_p (LT, int_mode, ccp_jump))
 	do_jump_by_parts_greater (int_mode, op0, op1, 1, if_false_label,
-				  if_true_label, prob);
+				  if_true_label, prob, loc);
       else
 	do_compare_and_jump (op0, op1, LT, LTU, if_false_label, if_true_label,
-			     prob);
+			     prob, loc);
       break;
 
     case LE_EXPR:
@@ -237,10 +237,10 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
       if (is_int_mode (mode, &int_mode)
 	  && ! can_compare_p (LE, int_mode, ccp_jump))
 	do_jump_by_parts_greater (int_mode, op0, op1, 0, if_true_label,
-				  if_false_label, prob.invert ());
+				  if_false_label, prob.invert (), loc);
       else
 	do_compare_and_jump (op0, op1, LE, LEU, if_false_label, if_true_label,
-			     prob);
+			     prob, loc);
       break;
 
     case GT_EXPR:
@@ -248,10 +248,10 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
       if (is_int_mode (mode, &int_mode)
 	  && ! can_compare_p (GT, int_mode, ccp_jump))
 	do_jump_by_parts_greater (int_mode, op0, op1, 0, if_false_label,
-				  if_true_label, prob);
+				  if_true_label, prob, loc);
       else
 	do_compare_and_jump (op0, op1, GT, GTU, if_false_label, if_true_label,
-			     prob);
+			     prob, loc);
       break;
 
     case GE_EXPR:
@@ -259,50 +259,50 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
       if (is_int_mode (mode, &int_mode)
 	  && ! can_compare_p (GE, int_mode, ccp_jump))
 	do_jump_by_parts_greater (int_mode, op0, op1, 1, if_true_label,
-				  if_false_label, prob.invert ());
+				  if_false_label, prob.invert (), loc);
       else
 	do_compare_and_jump (op0, op1, GE, GEU, if_false_label, if_true_label,
-			     prob);
+			     prob, loc);
       break;
 
     case ORDERED_EXPR:
       do_compare_and_jump (op0, op1, ORDERED, ORDERED,
-			   if_false_label, if_true_label, prob);
+			   if_false_label, if_true_label, prob, loc);
       break;
 
     case UNORDERED_EXPR:
       do_compare_and_jump (op0, op1, UNORDERED, UNORDERED,
-			   if_false_label, if_true_label, prob);
+			   if_false_label, if_true_label, prob, loc);
       break;
 
     case UNLT_EXPR:
       do_compare_and_jump (op0, op1, UNLT, UNLT, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case UNLE_EXPR:
       do_compare_and_jump (op0, op1, UNLE, UNLE, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case UNGT_EXPR:
       do_compare_and_jump (op0, op1, UNGT, UNGT, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case UNGE_EXPR:
       do_compare_and_jump (op0, op1, UNGE, UNGE, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case UNEQ_EXPR:
       do_compare_and_jump (op0, op1, UNEQ, UNEQ, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case LTGT_EXPR:
       do_compare_and_jump (op0, op1, LTGT, LTGT, if_false_label, if_true_label,
-			   prob);
+			   prob, loc);
       break;
 
     case TRUTH_ANDIF_EXPR:
@@ -326,13 +326,17 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
 	if (if_false_label == NULL)
           {
             drop_through_label = gen_label_rtx ();
-	    do_jump (op0, drop_through_label, NULL, op0_prob);
-	    do_jump (op1, NULL, if_true_label, op1_prob);
+	    do_jump (op0, drop_through_label, NULL, op0_prob,
+		     EXPR_LOCATION (op0));
+	    do_jump (op1, NULL, if_true_label, op1_prob,
+		     EXPR_LOCATION (op1));
           }
         else
           {
-	    do_jump (op0, if_false_label, NULL, op0_prob);
-            do_jump (op1, if_false_label, if_true_label, op1_prob);
+	    do_jump (op0, if_false_label, NULL, op0_prob,
+		     EXPR_LOCATION (op0));
+	    do_jump (op1, if_false_label, if_true_label, op1_prob,
+		     EXPR_LOCATION (op1));
           }
         break;
       }
@@ -354,13 +358,17 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
 	if (if_true_label == NULL)
 	  {
 	    drop_through_label = gen_label_rtx ();
-	    do_jump (op0, NULL, drop_through_label, op0_prob);
-	    do_jump (op1, if_false_label, NULL, op1_prob);
+	    do_jump (op0, NULL, drop_through_label, op0_prob,
+		     EXPR_LOCATION (op0));
+	    do_jump (op1, if_false_label, NULL, op1_prob,
+		     EXPR_LOCATION (op1));
 	  }
 	else
 	  {
-	    do_jump (op0, NULL, if_true_label, op0_prob);
-	    do_jump (op1, if_false_label, if_true_label, op1_prob);
+	    do_jump (op0, NULL, if_true_label, op0_prob,
+		     EXPR_LOCATION (op0));
+	    do_jump (op1, if_false_label, if_true_label, op1_prob,
+		     EXPR_LOCATION (op1));
 	  }
         break;
       }
@@ -385,11 +393,14 @@ do_jump_1 (enum tree_code code, tree op0, tree op1,
    actually perform a jump.  An example where there is no jump
    is when EXP is `(foo (), 0)' and IF_FALSE_LABEL is null.
 
-   PROB is probability of jump to if_true_label.  */
+   PROB is probability of jump to if_true_label.
+
+   LOC is the location to be used for the jump, if known.  */
 
 static void
 do_jump (tree exp, rtx_code_label *if_false_label,
-	 rtx_code_label *if_true_label, profile_probability prob)
+	 rtx_code_label *if_true_label, profile_probability prob,
+	 location_t loc)
 {
   enum tree_code code = TREE_CODE (exp);
   rtx temp;
@@ -440,12 +451,13 @@ do_jump (tree exp, rtx_code_label *if_false_label,
     case LROTATE_EXPR:
     case RROTATE_EXPR:
       /* These cannot change zero->nonzero or vice versa.  */
-      do_jump (TREE_OPERAND (exp, 0), if_false_label, if_true_label, prob);
+      do_jump (TREE_OPERAND (exp, 0), if_false_label, if_true_label, prob,
+	       loc);
       break;
 
     case TRUTH_NOT_EXPR:
       do_jump (TREE_OPERAND (exp, 0), if_true_label, if_false_label,
-	       prob.invert ());
+	       prob.invert (), loc);
       break;
 
     case COND_EXPR:
@@ -462,10 +474,13 @@ do_jump (tree exp, rtx_code_label *if_false_label,
 
         do_pending_stack_adjust ();
 	do_jump (TREE_OPERAND (exp, 0), label1, NULL,
-		 profile_probability::uninitialized ());
-	do_jump (TREE_OPERAND (exp, 1), if_false_label, if_true_label, prob);
+		 profile_probability::uninitialized (),
+		 EXPR_LOCATION (TREE_OPERAND (exp, 0)));
+	do_jump (TREE_OPERAND (exp, 1), if_false_label, if_true_label, prob,
+		 EXPR_LOCATION (TREE_OPERAND (exp, 1)));
         emit_label (label1);
-	do_jump (TREE_OPERAND (exp, 2), if_false_label, if_true_label, prob);
+	do_jump (TREE_OPERAND (exp, 2), if_false_label, if_true_label, prob,
+		 EXPR_LOCATION (TREE_OPERAND (exp, 2)));
 	break;
       }
 
@@ -496,7 +511,7 @@ do_jump (tree exp, rtx_code_label *if_false_label,
     case TRUTH_ORIF_EXPR:
     other_code:
       do_jump_1 (code, TREE_OPERAND (exp, 0), TREE_OPERAND (exp, 1),
-		 if_false_label, if_true_label, prob);
+		 if_false_label, if_true_label, prob, loc);
       break;
 
     case BIT_AND_EXPR:
@@ -546,7 +561,7 @@ do_jump (tree exp, rtx_code_label *if_false_label,
 		    = HOST_WIDE_INT_1U << TREE_INT_CST_LOW (shift);
 		  do_jump (build2 (BIT_AND_EXPR, argtype, arg,
 				   build_int_cstu (argtype, mask)),
-			   clr_label, set_label, setclr_prob);
+			   clr_label, set_label, setclr_prob, loc);
 		  break;
 		}
 	    }
@@ -569,7 +584,7 @@ do_jump (tree exp, rtx_code_label *if_false_label,
           && have_insn_for (COMPARE, TYPE_MODE (type)))
         {
 	  do_jump (fold_convert (type, exp), if_false_label, if_true_label,
-		   prob);
+		   prob, loc);
           break;
         }
 
@@ -617,6 +632,8 @@ do_jump (tree exp, rtx_code_label *if_false_label,
 	  else
 	    temp = copy_to_reg (temp);
 	}
+      if (loc != UNKNOWN_LOCATION)
+	set_curr_insn_location (loc);
       do_compare_rtx_and_jump (temp, CONST0_RTX (GET_MODE (temp)),
 			       NE, TYPE_UNSIGNED (TREE_TYPE (exp)),
 			       exp, GET_MODE (temp), NULL_RTX,
@@ -709,17 +726,21 @@ do_jump_by_parts_greater_rtx (scalar_int_mode mode, int unsignedp, rtx op0,
 /* Given a comparison expression EXP for values too wide to be compared
    with one insn, test the comparison and jump to the appropriate label.
    The code of EXP is ignored; we always test GT if SWAP is 0,
-   and LT if SWAP is 1.  MODE is the mode of the two operands.  */
+   and LT if SWAP is 1.  MODE is the mode of the two operands.
+   LOC is the location to be used for the jump, if known.  */
 
 static void
 do_jump_by_parts_greater (scalar_int_mode mode, tree treeop0, tree treeop1,
 			  int swap, rtx_code_label *if_false_label,
 			  rtx_code_label *if_true_label,
-			  profile_probability prob)
+			  profile_probability prob, location_t loc)
 {
   rtx op0 = expand_normal (swap ? treeop1 : treeop0);
   rtx op1 = expand_normal (swap ? treeop0 : treeop1);
   int unsignedp = TYPE_UNSIGNED (TREE_TYPE (treeop0));
+
+  if (loc != UNKNOWN_LOCATION)
+    set_curr_insn_location (loc);
 
   do_jump_by_parts_greater_rtx (mode, unsignedp, op0, op1, if_false_label,
 				if_true_label, prob);
@@ -821,16 +842,21 @@ do_jump_by_parts_equality_rtx (scalar_int_mode mode, rtx op0, rtx op1,
 
 /* Given an EQ_EXPR expression EXP for values too wide to be compared
    with one insn, test the comparison and jump to the appropriate label.
-   MODE is the mode of the two operands.  */
+   MODE is the mode of the two operands.  LOC is the location to be used
+   for the jump, if known.  */
 
 static void
 do_jump_by_parts_equality (scalar_int_mode mode, tree treeop0, tree treeop1,
 			   rtx_code_label *if_false_label,
 			   rtx_code_label *if_true_label,
-			   profile_probability prob)
+			   profile_probability prob, location_t loc)
 {
   rtx op0 = expand_normal (treeop0);
   rtx op1 = expand_normal (treeop1);
+
+  if (loc != UNKNOWN_LOCATION)
+    set_curr_insn_location (loc);
+
   do_jump_by_parts_equality_rtx (mode, op0, op1, if_false_label,
 				 if_true_label, prob);
 }
@@ -918,7 +944,7 @@ split_comparison (enum rtx_code code, machine_mode mode,
 void
 jumpif (tree exp, rtx_code_label *label, profile_probability prob)
 {
-  do_jump (exp, NULL, label, prob);
+  do_jump (exp, NULL, label, prob, EXPR_LOCATION (exp));
 }
 
 /* Similar to jumpif but dealing with exploded comparisons of the type
@@ -926,9 +952,9 @@ jumpif (tree exp, rtx_code_label *label, profile_probability prob)
 
 void
 jumpif_1 (enum tree_code code, tree op0, tree op1, rtx_code_label *label,
-	  profile_probability prob)
+	  profile_probability prob, location_t loc)
 {
-  do_jump_1 (code, op0, op1, NULL, label, prob);
+  do_jump_1 (code, op0, op1, NULL, label, prob, loc);
 }
 
 /* Generate code to evaluate EXP and jump to LABEL if the value is zero.
@@ -937,7 +963,7 @@ jumpif_1 (enum tree_code code, tree op0, tree op1, rtx_code_label *label,
 void
 jumpifnot (tree exp, rtx_code_label *label, profile_probability prob)
 {
-  do_jump (exp, label, NULL, prob.invert ());
+  do_jump (exp, label, NULL, prob.invert (), EXPR_LOCATION (exp));
 }
 
 /* Similar to jumpifnot but dealing with exploded comparisons of the type
@@ -945,9 +971,9 @@ jumpifnot (tree exp, rtx_code_label *label, profile_probability prob)
 
 void
 jumpifnot_1 (enum tree_code code, tree op0, tree op1, rtx_code_label *label,
-	     profile_probability prob)
+	     profile_probability prob, location_t loc)
 {
-  do_jump_1 (code, op0, op1, label, NULL, prob.invert ());
+  do_jump_1 (code, op0, op1, label, NULL, prob.invert (), loc);
 }
 
 /* Like do_compare_and_jump but expects the values to compare as two rtx's.
@@ -1269,6 +1295,7 @@ do_compare_rtx_and_jump (rtx op0, rtx op1, enum rtx_code code, int unsignedp,
    generated code will drop through.
    SIGNED_CODE should be the rtx operation for this comparison for
    signed data; UNSIGNED_CODE, likewise for use if data is unsigned.
+   LOC is the location to be used for the jump, if known.
 
    We force a stack adjustment unless there are currently
    things pushed on the stack that aren't yet used.  */
@@ -1277,7 +1304,8 @@ static void
 do_compare_and_jump (tree treeop0, tree treeop1, enum rtx_code signed_code,
 		     enum rtx_code unsigned_code,
 		     rtx_code_label *if_false_label,
-		     rtx_code_label *if_true_label, profile_probability prob)
+		     rtx_code_label *if_true_label, profile_probability prob,
+		     location_t loc)
 {
   rtx op0, op1;
   tree type;
@@ -1326,6 +1354,9 @@ do_compare_and_jump (tree treeop0, tree treeop1, enum rtx_code signed_code,
       emit_insn (targetm.gen_canonicalize_funcptr_for_compare (new_op1, op1));
       op1 = new_op1;
     }
+
+  if (loc != UNKNOWN_LOCATION)
+    set_curr_insn_location (loc);
 
   do_compare_rtx_and_jump (op0, op1, code, unsignedp, treeop0, mode,
 			   ((mode == BLKmode)

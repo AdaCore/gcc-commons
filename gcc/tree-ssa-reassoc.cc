@@ -7005,7 +7005,7 @@ reassociate_bb (basic_block bb)
   gimple *stmt = last_nondebug_stmt (bb);
   bool cfg_cleanup_needed = false;
 
-  if (stmt && !gimple_visited_p (stmt))
+  if (stmt && !gimple_visited_p (stmt) && !flag_preserve_control_flow)
     cfg_cleanup_needed |= maybe_optimize_range_tests (stmt);
 
   bool do_prev = false;
