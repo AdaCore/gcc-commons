@@ -278,6 +278,15 @@ rtx_writer::print_rtx_operand_code_0 (const_rtx in_rtx ATTRIBUTE_UNUSED,
 	  print_rtx (NOTE_VAR_LOCATION (in_rtx));
 	  break;
 
+	case NOTE_INSN_CODE_LOCATION:
+	  {
+	    expanded_location xloc
+	      = expand_location (NOTE_CODE_LOCATION (in_rtx));
+	    fprintf (m_outfile, " \"%s\":%i:%i", xloc.file, xloc.line,
+		     xloc.column);
+	    break;
+	  }
+
 	case NOTE_INSN_CFI:
 	  fputc ('\n', m_outfile);
 	  output_cfi_directive (m_outfile, NOTE_CFI (in_rtx));
