@@ -10373,7 +10373,7 @@ static int debug_label_num = 1;
    variable tracking at assignments.  */
 
 static inline void
-delete_vta_debug_insn (rtx_insn *insn)
+delete_vta_debug_insn (rtx_insn *insn, rtx_insn *last)
 {
   if (DEBUG_MARKER_INSN_P (insn))
     {
@@ -10394,7 +10394,24 @@ delete_vta_debug_insn (rtx_insn *insn)
       CODE_LABEL_NUMBER (insn) = debug_label_num++;
     }
   else
-    delete_insn (insn);
+    {
+      /* If we are preserving the control flow of the source code,
+	 preserve the source locations of the optimized insns that
+	 were replaced by debug insns.  */
+      if (flag_preserve_control_flow
+	  && last
+	  && TREE_CODE (decl) != DEBUG_EXPR_DECL
+	  && GET_CODE (INSN_VAR_LOCATION_LOC (insn)) != CLOBBER
+	  && INSN_HAS_LOCATION (insn)
+	  && LOCATION_LOCUS (INSN_LOCATION (insn))
+	     != LOCATION_LOCUS (INSN_LOCATION (last)))
+	{
+	  rtx_insn *note = emit_note_before (NOTE_INSN_CODE_LOCATION, insn);
+	  NOTE_CODE_LOCATION (note) = INSN_LOCATION (insn);
+	}
+
+      delete_insn (insn);
+    }
 }
 
 /* Remove from the insn stream all debug insns used for variable
@@ -10405,7 +10422,7 @@ void
 delete_vta_debug_insns (bool use_cfg)
 {
   basic_block bb;
-  rtx_insn *insn, *next;
+  rtx_insn *insn, *next, *last;
 
   if (!MAY_HAVE_DEBUG_INSNS)
     return;
@@ -10413,16 +10430,19 @@ delete_vta_debug_insns (bool use_cfg)
   if (use_cfg)
     FOR_EACH_BB_FN (bb, cfun)
       {
-	FOR_BB_INSNS_SAFE (bb, insn, next)
+	last = NULL;
+	FOR_BB_INSNS_REVERSE_SAFE (bb, insn, next)
 	  if (DEBUG_INSN_P (insn))
-	    delete_vta_debug_insn (insn);
+	    delete_vta_debug_insn (insn, last);
+	  else if (active_insn_p (insn))
+	    last = insn;
       }
   else
     for (insn = get_insns (); insn; insn = next)
       {
 	next = NEXT_INSN (insn);
 	if (DEBUG_INSN_P (insn))
-	  delete_vta_debug_insn (insn);
+	  delete_vta_debug_insn (insn, NULL);
       }
 }
 
