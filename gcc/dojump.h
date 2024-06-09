@@ -63,13 +63,13 @@ extern bool split_comparison (enum rtx_code, machine_mode,
 /* Generate code to evaluate EXP and jump to LABEL if the value is nonzero.  */
 extern void jumpif (tree exp, rtx_code_label *label, profile_probability prob);
 extern void jumpif_1 (enum tree_code, tree, tree, rtx_code_label *,
-		      profile_probability);
+		      profile_probability, location_t);
 
 /* Generate code to evaluate EXP and jump to LABEL if the value is zero.  */
 extern void jumpifnot (tree exp, rtx_code_label *label,
 		       profile_probability prob);
 extern void jumpifnot_1 (enum tree_code, tree, tree, rtx_code_label *,
-			 profile_probability);
+			 profile_probability, location_t);
 
 extern void do_compare_rtx_and_jump (rtx, rtx, enum rtx_code, int, tree,
 				     machine_mode, rtx, rtx_code_label *,
