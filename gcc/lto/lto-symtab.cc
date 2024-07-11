@@ -198,7 +198,7 @@ lto_varpool_replace_node (varpool_node *vnode,
 
 static int
 warn_type_compatibility_p (tree prevailing_type, tree type,
-			   bool common_or_extern)
+			   bool common_or_extern, bool for_profile = false)
 {
   int lev = 0;
   bool odr_p = odr_or_derived_type_p (prevailing_type)
@@ -219,7 +219,7 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
       if (TREE_CODE (type) != TREE_CODE (prevailing_type))
 	lev |= 1;
       lev |= warn_type_compatibility_p (TREE_TYPE (prevailing_type),
-					TREE_TYPE (type), false);
+					TREE_TYPE (type), false, true);
       if (TREE_CODE (type) == METHOD_TYPE
 	  && TREE_CODE (prevailing_type) == METHOD_TYPE)
 	lev |= warn_type_compatibility_p (TYPE_METHOD_BASETYPE (prevailing_type),
@@ -243,10 +243,12 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 		&& common_or_extern)
 	      lev |= warn_type_compatibility_p
 		       (TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm1))),
-			TREE_VALUE (parm2), false);
+			TREE_VALUE (parm2),
+			false, true);
 	    else
 	      lev |= warn_type_compatibility_p (TREE_VALUE (parm1),
-						TREE_VALUE (parm2), false);
+						TREE_VALUE (parm2),
+						false, true);
 	  if (parm1 || parm2)
 	    lev |= odr_p ? 3 : 1;
 	}
@@ -284,9 +286,7 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 
   /* Verify TBAA compatibility.  Take care of alias set 0 and the fact that
      we make ptr_type_node to TBAA compatible with every other type.  */
-  if (flag_strict_aliasing
-      && type_with_alias_set_p (type)
-      && type_with_alias_set_p (prevailing_type))
+  if (type_with_alias_set_p (type) && type_with_alias_set_p (prevailing_type))
     {
       alias_set_type set1 = get_alias_set (type);
       alias_set_type set2 = get_alias_set (prevailing_type);
@@ -308,7 +308,12 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 	  if ((!POINTER_TYPE_P (t1) || !POINTER_TYPE_P (t2))
 	      || (set1 != TYPE_ALIAS_SET (ptr_type_node)
 		  && set2 != TYPE_ALIAS_SET (ptr_type_node)))
-	    lev |= 5;
+	    {
+	      if (flag_strict_aliasing)
+		lev |= 5;
+	      else if (for_profile)
+		lev |= 1;
+	    }
 	}
     }
 
