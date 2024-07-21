@@ -222,6 +222,24 @@ fix = {
 };
 
 /*
+ *  Neutralize the Android / BIONIC libc system headers use of
+ *  __attribute__((availability)), which is not supported.
+ */
+fix = {
+    hackname  = bionic_availability;
+    mach      = "*-*-*android*";
+    files     = android/versioning.h;
+    select    =
+    " *#define __BIONIC_AVAILABILITY.*\n";
+    c_fix     = format;
+    c_fix_arg =
+    "    #define __BIONIC_AVAILABILITY(__what)\n";
+    test_text =
+    "#define __BIONIC_AVAILABILITY(__what) "
+    "  __attribute__((__availability__(android,strict,__what)))\n";
+};
+
+/*
  *  This fixes __FD_ZERO bug for linux 2.x.y (x <= 2 && y <= some n)
  */
 fix = {
