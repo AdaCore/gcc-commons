@@ -240,6 +240,26 @@ fix = {
 };
 
 /*
+ *  Neutralize the Android / BIONIC ioctl overload attempts, conditioned on
+ *  BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD in the original system headers.  A
+ *  builtin_define of that macro in the port configuration would defeat the
+ *  purpose, as this is a non-reserved identifier which would trigger an
+ *  implicit "fix" changing the guard to __BIONIC_etc__.
+ */
+fix = {
+    hackname  = bionic_ioctl;
+    mach      = "*-*-*android*";
+    files     = bits/ioctl.h;
+    select    =
+    "#if *!defined.BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD.*\n";
+    c_fix     = format;
+    c_fix_arg =
+    "    #if 0\n";
+    test_text =
+    "#if !defined(BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD)\n";
+};
+
+/*
  *  This fixes __FD_ZERO bug for linux 2.x.y (x <= 2 && y <= some n)
  */
 fix = {
