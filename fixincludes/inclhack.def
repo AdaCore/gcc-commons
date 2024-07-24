@@ -259,6 +259,28 @@ fix = {
     "#if !defined(BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD)\n";
 };
 
+fix = {
+    hackname  = bionic_string_cxx_const_ovlds;
+    mach      = "*-*-*android*";
+    files     = string.h;
+    select    =
+    "(#if *defined.__cplusplus.*)(\n"
+    "(/[*]([^*]|\n|[*]+[^/*])*[*]/\n)*"
+    "#define __prefer_this_overload __enable_if.*\n"
+    "([^#].*\n+)*"
+    "#undef __prefer_this_overload\n"
+    "#endif\n)";
+    c_fix     = format;
+    c_fix_arg = "%1 && __has_attribute(__enable_if__)%2";
+    test_text =
+    "#if defined(__cplusplus)\n"
+    "/* comments *\/\n"
+    "#define __prefer_this_overload __enable_if(whatever)\n"
+    "anything\n"
+    "#undef __prefer_this_overload\n"
+    "#endif";
+};
+
 /*
  *  This fixes __FD_ZERO bug for linux 2.x.y (x <= 2 && y <= some n)
  */
