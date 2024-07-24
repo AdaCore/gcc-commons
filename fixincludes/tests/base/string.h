@@ -9,6 +9,16 @@
 
 
 
+#if defined( BIONIC_STRING_CXX_CONST_OVLDS_CHECK )
+#if defined(__cplusplus) && __has_attribute(__enable_if__)
+/* comments */
+#define __prefer_this_overload __enable_if(whatever)
+anything
+#undef __prefer_this_overload
+#endif
+#endif  /* BIONIC_STRING_CXX_CONST_OVLDS_CHECK */
+
+
 #if defined( SVR4_DISABLE_OPT_CHECK )
 
 #endif  /* SVR4_DISABLE_OPT_CHECK */
