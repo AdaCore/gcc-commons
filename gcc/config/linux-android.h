@@ -21,8 +21,12 @@
 
 #define ANDROID_TARGET_OS_CPP_BUILTINS()			\
     do {							\
-	if (TARGET_ANDROID)					\
-	  builtin_define ("__ANDROID__");			\
+      if (TARGET_ANDROID) {					\
+	builtin_define ("__ANDROID__");				\
+	builtin_define ("_Null_unspecified=");			\
+	builtin_define ("_Nonnull=");				\
+	builtin_define ("_Nullable=");				\
+      }								\
     } while (0)
 
 #if ANDROID_DEFAULT
