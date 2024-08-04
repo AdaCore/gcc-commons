@@ -222,6 +222,66 @@ fix = {
 };
 
 /*
+ *  Neutralize the Android / BIONIC libc system headers use of
+ *  __attribute__((availability)), which is not supported.
+ */
+fix = {
+    hackname  = bionic_availability;
+    mach      = "*-*-*android*";
+    files     = android/versioning.h;
+    select    =
+    " *#define __BIONIC_AVAILABILITY.*\n";
+    c_fix     = format;
+    c_fix_arg =
+    "    #define __BIONIC_AVAILABILITY(__what)\n";
+    test_text =
+    "#define __BIONIC_AVAILABILITY(__what) "
+    "  __attribute__((__availability__(android,strict,__what)))\n";
+};
+
+/*
+ *  Neutralize the Android / BIONIC ioctl overload attempts, conditioned on
+ *  BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD in the original system headers.  A
+ *  builtin_define of that macro in the port configuration would defeat the
+ *  purpose, as this is a non-reserved identifier which would trigger an
+ *  implicit "fix" changing the guard to __BIONIC_etc__.
+ */
+fix = {
+    hackname  = bionic_ioctl;
+    mach      = "*-*-*android*";
+    files     = bits/ioctl.h;
+    select    =
+    "#if *!defined.BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD.*\n";
+    c_fix     = format;
+    c_fix_arg =
+    "    #if 0\n";
+    test_text =
+    "#if !defined(BIONIC_IOCTL_NO_SIGNEDNESS_OVERLOAD)\n";
+};
+
+fix = {
+    hackname  = bionic_string_cxx_const_ovlds;
+    mach      = "*-*-*android*";
+    files     = string.h;
+    select    =
+    "(#if *defined.__cplusplus.*)(\n"
+    "(/[*]([^*]|\n|[*]+[^/*])*[*]/\n)*"
+    "#define __prefer_this_overload __enable_if.*\n"
+    "([^#].*\n+)*"
+    "#undef __prefer_this_overload\n"
+    "#endif\n)";
+    c_fix     = format;
+    c_fix_arg = "%1 && __has_attribute(__enable_if__)%2";
+    test_text =
+    "#if defined(__cplusplus)\n"
+    "/* comments *\/\n"
+    "#define __prefer_this_overload __enable_if(whatever)\n"
+    "anything\n"
+    "#undef __prefer_this_overload\n"
+    "#endif";
+};
+
+/*
  *  This fixes __FD_ZERO bug for linux 2.x.y (x <= 2 && y <= some n)
  */
 fix = {
