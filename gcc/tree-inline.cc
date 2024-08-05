@@ -3793,6 +3793,11 @@ declare_return_variable (copy_body_data *id, tree return_slot, tree modify_dest,
 	  gcc_assert (TREE_CODE (var) != SSA_NAME);
 	  if (TREE_ADDRESSABLE (result))
 	    mark_addressable (var);
+	  /* RESULT may also be read in the callee, typically because the NRV
+	     optimization has been applied to the function, so VAR may also be
+	     read from now on.  */
+	  if (VAR_P (var) && (TREE_STATIC (var) || DECL_EXTERNAL (var)))
+	    varpool_node::get (var)->writeonly = 0;
 	}
       if (DECL_NOT_GIMPLE_REG_P (result)
 	  && DECL_P (var))
