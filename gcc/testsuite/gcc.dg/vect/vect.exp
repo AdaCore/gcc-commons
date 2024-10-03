@@ -16,6 +16,11 @@
 
 # GCC testsuite that uses the `dg.exp' driver.
 
+# Exit immediately if this isn't a x86 target.
+if { ![istarget i?86*-*-*] && ![istarget x86_64-*-*] } then {
+  return
+}
+
 # Load support procs.
 load_lib gcc-dg.exp
 load_lib clearcap.exp
