@@ -424,6 +424,28 @@ else
 fi
 ])
 
+# Test for GNATcoverage.
+# We require the gnatcov program when coverage instrumentation of Ada code
+# is enabled.
+AC_DEFUN([ACX_PROG_GNATCOV],
+[AC_CHECK_PROGS(GNATCOV, gnatcov, no)
+if test "x$GNATCOV" != xno; then
+  have_gnatcov=yes
+else
+  have_gnatcov=no
+fi])
+
+# Test for GPRbuild.
+# We require the gprbuild program when coverage instrumentation of Ada code
+# is enabled.
+AC_DEFUN([ACX_PROG_GPRBUILD],
+[AC_CHECK_PROGS(GPRBUILD, gprbuild, no)
+if test "x$GPRBUILD" != xno; then
+  have_gprbuild=yes
+else
+  have_gprbuild=no
+fi])
+
 # Test for Rust
 # We require cargo and rustc for some parts of the rust compiler.
 AC_DEFUN([ACX_PROG_CARGO],
