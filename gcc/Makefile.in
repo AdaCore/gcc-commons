@@ -423,6 +423,9 @@ ISLINC = @ISLINC@
 # Set to 'yes' if the LTO front end is enabled.
 enable_lto = @enable_lto@
 
+# Set to 'yes' if Ada code coverage instrumentation is enabled.
+enable_gnatcov = @enable_gnatcov@
+
 # Compiler and flags needed for plugin support
 PLUGINCC = @CXX@
 PLUGINCFLAGS = @CXXFLAGS@
@@ -1167,6 +1170,8 @@ SYSLIBS = @GNAT_LIBEXC@
 # Used from ada/gcc-interface/Make-lang.in
 GNATBIND = @GNATBIND@
 GNATMAKE = @GNATMAKE@
+GNATCOV = @GNATCOV@
+GPRBUILD = @GPRBUILD@
 
 # Used from d/Make-lang.in
 GDC = @GDC@
