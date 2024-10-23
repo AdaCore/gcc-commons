@@ -28,8 +28,8 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 
 #include "auto-target.h"
 
-#ifdef __GCC_HAVE_DWARF2_CFI_ASM
-# define cfi_startproc()		.cfi_startproc
+#if defined(__GCC_HAVE_DWARF2_CFI_ASM)
+# define cfi_startproc(X)		.cfi_startproc
 # define cfi_endproc()			.cfi_endproc
 # define cfi_adjust_cfa_offset(X) 	.cfi_adjust_cfa_offset X
 # define cfi_def_cfa_register(X)	.cfi_def_cfa_register X
@@ -43,8 +43,18 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #  define cfi_push(X)		.cfi_adjust_cfa_offset 4; .cfi_rel_offset X, 0
 #  define cfi_pop(X)		.cfi_adjust_cfa_offset -4; .cfi_restore X
 # endif
+#elif defined(__GCC_SEH)
+# define cfi_startproc(X)	.seh_proc X
+# define cfi_endproc()		.seh_endproc
+# define cfi_adjust_cfa_offset(X)
+# define cfi_def_cfa_register(X)
+# define cfi_def_cfa(R,O)
+# define cfi_register(D,S)
+# define cfi_offset(R,O)
+# define cfi_push(X)		.seh_pushreg X
+# define cfi_pop(X)
 #else
-# define cfi_startproc()
+# define cfi_startproc(X)
 # define cfi_endproc()
 # define cfi_adjust_cfa_offset(X)
 # define cfi_def_cfa_register(X)
