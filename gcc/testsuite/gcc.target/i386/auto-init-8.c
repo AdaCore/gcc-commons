@@ -29,7 +29,11 @@ double foo()
   return result;
 }
 
-/* { dg-final { scan-rtl-dump-times "0xfffffffffefefefe" 3 "expand" } } */
+/* ia32 pic/pie prefers loading a V16QI precomputed constant to using
+   vec_duplicate to construct it, so we only get one SI constant for temp1[2],
+   and the initializers for temp3 and temp4 use the V16QI loaded from LC0 in
+   aligned and unaligned stores.  */
+/* { dg-final { scan-rtl-dump-times "0xfffffffffefefefe|\\\*\\\.LC0" 3 "expand" } } */
 /* { dg-final { scan-rtl-dump-times "\\\[0xfefefefefefefefe\\\]" 2 "expand" } } */
 /* { dg-final { scan-rtl-dump-times "0xfffffffffffffffe\\\]\\\) repeated x16" 2 "expand" } } */
 
