@@ -33,4 +33,23 @@ void test2 (size_t size)
     │capacity: 'size * 4' bytes│       │4 bytes│     │overflow of 4 bytes│
     ╰──────────────────────────╯       ╰───────╯     ╰───────────────────╯
 
-   { dg-end-multiline-output "" } */
+   { dg-end-multiline-output "" { target { c++ || { ! arm-*-eabi } } } } */
+
+/* { dg-begin-multiline-output "" }
+
+                                                 ┌───────────────────────┐
+                                                 │write of '(int32_t) 42'│
+                                                 └───────────────────────┘
+                                                             │
+                                                             │
+                                                             v
+  ┌───────────────────────────────┐              ┌───────────────────────┐
+  │buffer allocated on heap at (1)│              │   after valid range   │
+  └───────────────────────────────┘              └───────────────────────┘
+  ├───────────────┬───────────────┤├─────┬──────┤├───────────┬───────────┤
+                  │                      │                   │
+    ╭─────────────┴────────────╮     ╭───┴───╮     ╭─────────┴─────────╮
+    │capacity: 'size * 4' bytes│     │4 bytes│     │overflow of 4 bytes│
+    ╰──────────────────────────╯     ╰───────╯     ╰───────────────────╯
+
+   { dg-end-multiline-output "" { target { { ! c++ } && arm-*-eabi } } } */
