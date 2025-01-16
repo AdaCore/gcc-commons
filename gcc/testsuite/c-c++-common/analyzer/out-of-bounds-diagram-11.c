@@ -62,7 +62,26 @@ void test7 (size_t size)
           │capacity: '(size * 4) + 3' bytes│         │overflow of 1 byte│
           ╰────────────────────────────────╯         ╰──────────────────╯
 
-   { dg-end-multiline-output "" } */
+   { dg-end-multiline-output "" { target { ! arm-*-eabi } } } */
+
+/* { dg-begin-multiline-output "" }
+
+                                ┌────────────────────────────────────────┐
+                                │        write of '(int32_t) 42'         │
+                                └────────────────────────────────────────┘
+                                         │                     │
+                                         │                     │
+                                         v                     v
+  ┌────────────────────────────────────────────────┐ ┌───────────────────┐
+  │        buffer allocated on stack at (1)        │ │ after valid range │
+  └────────────────────────────────────────────────┘ └───────────────────┘
+  ├───────────────────────┬────────────────────────┤ ├─────────┬─────────┤
+                          │                                    │
+         ╭────────────────┴───────────────╮          ╭─────────┴────────╮
+         │capacity: '(size * 4) + 3' bytes│          │overflow of 1 byte│
+         ╰────────────────────────────────╯          ╰──────────────────╯
+
+   { dg-end-multiline-output "" { target arm-*-eabi } } */
 
 
 /* We're currently not able to generate a diagram for this case;

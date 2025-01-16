@@ -26,4 +26,23 @@ int32_t int_vla_write_element_symbolic_before_start (int32_t x, size_t n)
   │underwrite of 4 bytes│  │4 bytes│        │capacity: 'n * 4' bytes│
   ╰─────────────────────╯  ╰───────╯        ╰───────────────────────╯
 
-   { dg-end-multiline-output "" } */
+   { dg-end-multiline-output "" { target { ! arm-*-eabi } } } */
+
+/* { dg-begin-multiline-output "" }
+
+  ┌───────────────────────┐
+  │write of '(int32_t) 42'│
+  └───────────────────────┘
+              │
+              │
+              v
+  ┌───────────────────────┐             ┌────────────────────────────────┐
+  │  before valid range   │             │buffer allocated on stack at (1)│
+  └───────────────────────┘             └────────────────────────────────┘
+  ├───────────┬───────────┤├─────┬─────┤├───────────────┬────────────────┤
+              │                  │                      │
+   ╭──────────┴──────────╮   ╭───┴───╮      ╭───────────┴───────────╮
+   │underwrite of 4 bytes│   │4 bytes│      │capacity: 'n * 4' bytes│
+   ╰─────────────────────╯   ╰───────╯      ╰───────────────────────╯
+
+   { dg-end-multiline-output "" { target arm-*-eabi } } */
