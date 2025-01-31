@@ -1,6 +1,5 @@
 /* { dg-do compile } */
 /* { dg-require-effective-target ilp32 } */
-/* { dg-skip-if "prevents fsmuld" { *-*-* } { "-mfix-ut699" } { "" } } */
 /* { dg-options "-O1 -mvis3 -mcpu=ultrasparc" } */
 
 float fnegs (float a)
@@ -25,7 +24,17 @@ double fmuld (double a, double b)
 
 double fsmuld (float a, float b)
 {
+#if FIX_UT699 /* This macro is local to AdaCore.  The workaround disables
+		 fsmuld entirely and irrevocably.  This workaround enables the
+		 test to find what it is looking for, without disabling it
+		 entirely.  We could just xfail the test for fsmuld below on
+		 leon3-*-elf, but this is more precise.  */
+  double out;
+  asm ("fsmuld\t%1, %2, %0" : "=f" (out) : "f" ((double)a), "f" ((double)b));
+  return out;
+#else
   return (double)a * (double)b;
+#endif
 }
 
 double fnsmuld (float a, float b)
