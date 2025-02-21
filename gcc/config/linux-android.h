@@ -37,8 +37,9 @@
 #define LINUX_OR_ANDROID_LD(LINUX_SPEC, ANDROID_SPEC) \
   "%{" NOANDROID "|tno-android-ld:" LINUX_SPEC ";:" ANDROID_SPEC "}"
 
+/* Android >= 5.0 (very old) requires PIE for dynamically linked executables.  */
 #define ANDROID_LINK_SPEC \
-  "%{shared: -Bsymbolic}"
+  "%{shared: -Bsymbolic}%{!shared:%{!static:%{!pie:%{!no-pie: -pie}}}}"
 
 #define ANDROID_CC1_SPEC						\
   "%{!mglibc:%{!muclibc:%{!mbionic: -mbionic}}} "			\
