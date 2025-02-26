@@ -24,33 +24,41 @@
 /* The Android/Bionic "NDK" (Native Development Kit) provides a multiarch
    sysroot with an "aarch64-linux-android" subdir in usr/lib and usr/include.
 
-   $sysroot/usr/lib/aarch64-linux-android/...
-                   /...
+   $ANDROID_SYSROOT/usr/lib/aarch64-linux-android/...
 
-   $sysroot/usr/include/aarch64-linux-android/...
-                       /...
+   $ANDROID_SYSROOT/usr/include/aarch64-linux-android/...
 
    The generic --enable-multiarch support handles a lot, but a couple of
    particularities require some almost harcoded treatment here:
 
-   - Android specific objects are provided within subdirs of the multiarch
-     folder, e.g. $sysroot/usr/lib/aarch64-linux-android/34/crtend_android.o
-     where "34" refers to an API level.  Setup a STARTFILE_PREFIX_SPEC to
-     handle this.
+   - While the static libc/libm are provided in the multiarch folder,
+     crtbegin/end objects are provided within a subdir thereof, named
+     after the targetted API level, as in:
+
+     $ANDROID_SYSROOT/usr/lib/aarch64-linux-android/libc.a
+                                                   /libm.a
+                                                   /34/crtend_android.o
+
+     "34" is the API level in this example, conveyed by way of a
+     ANDROID_API_LEVEL environment variable. We use a STARTFILE_PREFIX_SPEC
+     to handle this.
+
+   - Shared libs for libc/libm are also located there but -L isn't used
+     to locate DT_NEEDED dependencies. A --rpath-link in LIB_SPEC takes care
+     of this.
 
    - Android comes with a libstdc++ of its own. Arrange for ours to take
      precedence by appending the sysroot -L late on the command line through a
      LIB_SPEC component.  */
 
-#define ARCHLIB_ROOT "/usr/lib/aarch64-linux-android"
+/* Assuming we are given a --sysroot switch designating $ANDROID_SYSROOT,
+   arrange for %R to designate the multiarch subdir, then state how to reach
+   the startfiles from there.  */
+#undef  SYSROOT_SUFFIX_SPEC
+#define SYSROOT_SUFFIX_SPEC "/usr/lib/aarch64-linux-android"
 
-#undef  CC1_SPEC
-#define CC1_SPEC \
-  GNU_USER_TARGET_CC1_SPEC ASAN_CC1_SPEC \
-  LINUX_OR_ANDROID_CC ("", ANDROID_CC1_SPEC)
-
-#define CC1PLUS_SPEC \
-  LINUX_OR_ANDROID_CC ("", ANDROID_CC1PLUS_SPEC)
+#undef  STARTFILE_PREFIX_SPEC
+#define STARTFILE_PREFIX_SPEC "/%:getenv(ANDROID_API_LEVEL /)"
 
 #undef  LINK_SPEC
 #define LINK_SPEC \
@@ -60,8 +68,9 @@
 #undef  LIB_SPEC
 #define LIB_SPEC							\
   LINUX_OR_ANDROID_LD (GNU_USER_TARGET_LIB_SPEC,			\
-		       GNU_USER_TARGET_NO_PTHREADS_LIB_SPEC \
-		       " -L=" ARCHLIB_ROOT " " ANDROID_LIB_SPEC)
+       GNU_USER_TARGET_NO_PTHREADS_LIB_SPEC \
+       " %{!static:-rpath-link=%R/" STARTFILE_PREFIX_SPEC "}" \
+       " %{static:-L%R} " ANDROID_LIB_SPEC)
 
 #undef	STARTFILE_SPEC
 #define STARTFILE_SPEC \
@@ -72,15 +81,20 @@
   GNU_USER_TARGET_MATHFILE_SPEC \
   LINUX_OR_ANDROID_LD (GNU_USER_TARGET_ENDFILE_SPEC, ANDROID_ENDFILE_SPEC)
 
+#undef  CC1_SPEC
+#define CC1_SPEC \
+  GNU_USER_TARGET_CC1_SPEC ASAN_CC1_SPEC \
+  LINUX_OR_ANDROID_CC ("", ANDROID_CC1_SPEC)
+
+#define CC1PLUS_SPEC \
+  LINUX_OR_ANDROID_CC ("", ANDROID_CC1PLUS_SPEC)
+
 #undef TARGET_OS_CPP_BUILTINS
 #define TARGET_OS_CPP_BUILTINS()		\
   do {						\
 	GNU_USER_TARGET_OS_CPP_BUILTINS();	\
 	ANDROID_TARGET_OS_CPP_BUILTINS();      	\
     } while (0)
-
-#undef  STARTFILE_PREFIX_SPEC
-#define STARTFILE_PREFIX_SPEC ARCHLIB_ROOT "/%:getenv(ANDROID_API_LEVEL /)"
 
 /* libgcc for BIONIC relies on PT_GNU_EH_FRAME as soon as the linker supports
    it, regardless of -static.  Redefine LINK_EH_SPEC to make sure the sections
