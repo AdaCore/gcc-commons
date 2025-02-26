@@ -513,11 +513,22 @@ rs6000_return_in_memory (const_tree type, const_tree fntype ATTRIBUTE_UNUSED)
 
 /* Specify whether values returned in registers should be at the most
    significant end of a register.  We want aggregates returned by
-   value to match the way aggregates are passed to functions.  */
+   value to match the way aggregates are passed to functions.
+
+   For EABI on VxWorks 6, we should return a value in the most significant
+   part of %3/%4 if:
+
+      - the target is big-endian;
+
+      - the value has a structure or union type (we generalize this to
+	cover aggregates from other languages too).  */
 
 bool
 rs6000_return_in_msb (const_tree valtype)
 {
+  if (DEFAULT_ABI == ABI_V4 && TARGET_VXWORKS && !TARGET_VXWORKS7)
+    return BYTES_BIG_ENDIAN && AGGREGATE_TYPE_P (valtype);
+
   return (DEFAULT_ABI == ABI_ELFv2
 	  && BYTES_BIG_ENDIAN
 	  && AGGREGATE_TYPE_P (valtype)
@@ -2992,4 +3003,21 @@ rs6000_output_mi_thunk (FILE *file, tree thunk_fndecl ATTRIBUTE_UNUSED,
 
   reload_completed = 0;
   epilogue_completed = 0;
+}
+
+/* Return true if rs6000_output_mi_thunk would be able to output the
+   assembler code for the thunk function specified by the arguments
+   it is passed, and false otherwise.  */
+
+bool
+rs6000_can_output_mi_thunk (const_tree, HOST_WIDE_INT, HOST_WIDE_INT,
+			    const_tree)
+{
+  /* The only possible issue is for VxWorks in kernel mode.  */
+  if (!TARGET_VXWORKS || TARGET_VXWORKS_RTP)
+    return true;
+
+  /* The loader neither creates the glue code sequence that loads r12 nor uses
+     the local entry point for the sibcall's target in the ELFv2 ABI.  */
+  return DEFAULT_ABI != ABI_ELFv2;
 }

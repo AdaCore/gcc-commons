@@ -1464,9 +1464,6 @@ static const scoped_attribute_specs *const rs6000_attribute_table[] =
 #undef TARGET_MANGLE_TYPE
 #define TARGET_MANGLE_TYPE rs6000_mangle_type
 
-#undef TARGET_INIT_LIBFUNCS
-#define TARGET_INIT_LIBFUNCS rs6000_init_libfuncs
-
 #if TARGET_MACHO
 #undef TARGET_BINDS_LOCAL_P
 #define TARGET_BINDS_LOCAL_P darwin_binds_local_p
@@ -1479,7 +1476,7 @@ static const scoped_attribute_specs *const rs6000_attribute_table[] =
 #define TARGET_ASM_OUTPUT_MI_THUNK rs6000_output_mi_thunk
 
 #undef TARGET_ASM_CAN_OUTPUT_MI_THUNK
-#define TARGET_ASM_CAN_OUTPUT_MI_THUNK hook_bool_const_tree_hwi_hwi_const_tree_true
+#define TARGET_ASM_CAN_OUTPUT_MI_THUNK rs6000_can_output_mi_thunk
 
 #undef TARGET_FUNCTION_OK_FOR_SIBCALL
 #define TARGET_FUNCTION_OK_FOR_SIBCALL rs6000_function_ok_for_sibcall
@@ -11548,6 +11545,25 @@ rs6000_init_libfuncs (void)
       /* IEEE 128-bit including 32-bit SVR4 quad floating point routines.  */
       else
 	init_float128_ieee (TFmode);
+    }
+}
+
+static void
+rs6000_vxworks_init_libfuncs (void)
+{
+  rs6000_init_libfuncs ();
+
+  if (TARGET_HARD_FLOAT)
+    {
+      set_conv_libfunc (sfix_optab, DImode, SFmode, NULL);
+      set_conv_libfunc (ufix_optab, DImode, SFmode, NULL);
+      set_conv_libfunc (sfix_optab, DImode, DFmode, NULL);
+      set_conv_libfunc (ufix_optab, DImode, DFmode, NULL);
+
+      set_conv_libfunc (sfloat_optab, SFmode, DImode, NULL);
+      set_conv_libfunc (ufloat_optab, SFmode, DImode, NULL);
+      set_conv_libfunc (sfloat_optab, DFmode, DImode, NULL);
+      set_conv_libfunc (ufloat_optab, DFmode, DImode, NULL);
     }
 }
 
@@ -24000,6 +24016,20 @@ rs6000_function_value (const_tree valtype,
        && GET_MODE_BITSIZE (mode) < (TARGET_32BIT ? 32 : 64))
       || POINTER_TYPE_P (valtype))
     mode = TARGET_32BIT ? SImode : DImode;
+  else if (DEFAULT_ABI == ABI_V4
+	   && TARGET_VXWORKS
+	   && !TARGET_VXWORKS7
+	   && rs6000_return_in_msb (valtype))
+    {
+      /* If a value is passed in the most significant part of a register, see
+	 whether we have to round the mode up to a whole number of words.  */
+      HOST_WIDE_INT size = int_size_in_bytes (valtype);
+      if (size % UNITS_PER_WORD != 0)
+	{
+	  size += UNITS_PER_WORD - size % UNITS_PER_WORD;
+	  mode = mode_for_size (size * BITS_PER_UNIT, MODE_INT, 0).require ();
+	}
+    }
 
   if (DECIMAL_FLOAT_MODE_P (mode) && TARGET_HARD_FLOAT)
     /* _Decimal128 must use an even/odd register pair.  */

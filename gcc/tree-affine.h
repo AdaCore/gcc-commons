@@ -24,7 +24,7 @@ along with GCC; see the file COPYING3.  If not see
 #define GCC_TREE_AFFINE_H
 
 
-#define MAX_AFF_ELTS 8
+#define MAX_AFF_ELTS 12
 
 /* Element of an affine combination.  */
 
@@ -66,6 +66,7 @@ public:
 
 class name_expansion;
 
+void aff_combination_zero (aff_tree *, tree);
 void aff_combination_const (aff_tree *, tree, const poly_widest_int &);
 void aff_combination_elt (aff_tree *, tree, tree);
 void aff_combination_scale (aff_tree *, const widest_int &);

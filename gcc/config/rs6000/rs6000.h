@@ -2449,6 +2449,10 @@ typedef struct GTY(()) machine_function
 
 #define TARGET_SUPPORTS_WIDE_INT 1
 
+/* Initialize library function table.  */
+#undef TARGET_INIT_LIBFUNCS
+#define TARGET_INIT_LIBFUNCS rs6000_init_libfuncs
+
 #if (GCC_VERSION >= 3000)
 #pragma GCC poison TARGET_FLOAT128 OPTION_MASK_FLOAT128 MASK_FLOAT128
 #endif
