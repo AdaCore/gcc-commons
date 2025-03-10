@@ -676,6 +676,8 @@ x86_64-*-*)
 	x32 | mx32)
 		tm_file="i386/biarchx32.h ${tm_file}"
 		;;
+	32 | m32)
+		;;
 	*)
 		echo "Unknown ABI used in --with-abi=$with_abi"
 		exit 1
