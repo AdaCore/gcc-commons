@@ -7665,6 +7665,8 @@ rewrite_use_address (struct ivopts_data *data,
 	      && is_gimple_assign (def)
 	      && gimple_assign_lhs (def) == elt
 	      && gimple_assign_rhs_code (def) == PLUS_EXPR
+	      && !(TREE_CODE (gimple_assign_rhs1 (def)) == SSA_NAME
+		   && SSA_NAME_OCCURS_IN_ABNORMAL_PHI (gimple_assign_rhs1 (def)))
 	      && TREE_CODE (gimple_assign_rhs2 (def)) == INTEGER_CST)
 	    {
 	      aff_tree current, cst;
