@@ -7,5 +7,5 @@ void
 foo (char *src, long n)
 {
   for (long i = 0; i < n; i++)
-    dst[i] = src[i]; /* { dg-bogus "" "PR118504" { xfail arm-*-eabi sparc-leon3-elf } } */
+    dst[i] = src[i]; /* { dg-bogus "" "PR118504" { xfail { arm-*-eabi || { sparc-leon3-elf || { ilp32 && riscv*-*-* } } } } } */
 }
