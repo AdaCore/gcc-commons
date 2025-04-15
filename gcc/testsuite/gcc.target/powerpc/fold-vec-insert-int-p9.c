@@ -4,6 +4,7 @@
 /* { dg-do compile } */
 /* { dg-require-effective-target powerpc_vsx_ok } */
 /* { dg-options "-O2 -mdejagnu-cpu=power9 -mvsx" } */
+/* { dg-additional-options "-mno-powerpc64" { target ilp32 } } */
 
 #include <altivec.h>
 

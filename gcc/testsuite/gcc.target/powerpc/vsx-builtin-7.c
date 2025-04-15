@@ -2,6 +2,7 @@
 /* { dg-skip-if "" { powerpc*-*-darwin* } } */
 /* { dg-require-effective-target powerpc_vsx_ok } */
 /* { dg-options "-O2 -mdejagnu-cpu=power7 -fno-inline-functions" } */
+/* { dg-additional-options "-mno-powerpc64" { target ilp32 } } */
 
 /* Test simple extract/insert/slat operations.  Make sure all types are
    supported with various options.  */

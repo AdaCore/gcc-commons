@@ -4,6 +4,7 @@
 /* { dg-do compile } */
 /* { dg-require-effective-target powerpc_vsx_ok } */
 /* { dg-options "-mdejagnu-cpu=power7 -O2 " } */
+/* { dg-additional-options "-mno-powerpc64" { target ilp32 } } */
 
 // targeting P7 (BE), 2 tests.
 // P7 constants: xscvspdp

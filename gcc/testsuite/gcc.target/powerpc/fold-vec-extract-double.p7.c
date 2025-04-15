@@ -5,6 +5,7 @@
 /* { dg-require-effective-target powerpc_altivec_ok } */
 /* { dg-options "-mdejagnu-cpu=power7 -O2" } */
 /* { dg-additional-options "-mbig-endian" { target powerpc*-*-linux* } } */
+/* { dg-additional-options "-mno-powerpc64" { target ilp32 } } */
 
 // targeting P7 (BE), 2 tests.
 // P7 constants: xxpermdi
