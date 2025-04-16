@@ -8085,6 +8085,7 @@ proc check_effective_target_ifn_copysign { } {
 	 || ([istarget loongarch*-*-*]
 	     && [check_effective_target_hard_float])
 	 || ([istarget powerpc*-*-*]
+	     && [check_ppc_float128_sw_available]
 	     && ![istarget powerpc-*-linux*paired*])
 	 || [istarget alpha*-*-*]
 	 || [istarget aarch64*-*-*]

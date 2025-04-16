@@ -1,6 +1,7 @@
 /* { dg-do run } */
+/* { dg-require-effective-target vsx_hw } */
 /* { dg-require-effective-target vmx_hw } */
-/* { dg-options "-maltivec -O2 " } */
+/* { dg-options "-mvsx -maltivec -O2 " } */
 
 /* Test that the vec_cmpne builtin works as expected.  */
 

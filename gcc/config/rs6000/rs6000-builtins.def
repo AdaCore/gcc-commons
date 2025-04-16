@@ -2857,7 +2857,7 @@
     STXVL stxvl {}
 
   const signed int __builtin_scalar_byte_in_set (signed int, signed long long);
-    CMPEQB cmpeqb {}
+    CMPEQB cmpeqb {no32bit}
 
   pure vsc __builtin_vsx_lxvl (const void *, signed long);
     LXVL lxvl {}

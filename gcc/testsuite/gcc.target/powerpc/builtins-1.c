@@ -2,6 +2,8 @@
 /* { dg-require-effective-target powerpc_vsx_ok } */
 /* { dg-options "-mdejagnu-cpu=power8 -mvsx -O2" } */
 /* { dg-additional-options "-mbig" { target powerpc64le-*-* } } */
+/* On ilp32, we get mulld and divdi[u]? with (implied) -mpowerpc64.  */
+/* { dg-additional-options "-mno-powerpc64" { target ilp32 } } */
 
 #include <altivec.h>
 

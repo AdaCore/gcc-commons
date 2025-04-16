@@ -62,7 +62,7 @@ void test7 (size_t size)
           │capacity: '(size * 4) + 3' bytes│         │overflow of 1 byte│
           ╰────────────────────────────────╯         ╰──────────────────╯
 
-   { dg-end-multiline-output "" { target { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && riscv*-*-* } } } } } } */
+   { dg-end-multiline-output "" { target { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } } */
 
 /* { dg-begin-multiline-output "" }
 
@@ -81,7 +81,7 @@ void test7 (size_t size)
          │capacity: '(size * 4) + 3' bytes│          │overflow of 1 byte│
          ╰────────────────────────────────╯          ╰──────────────────╯
 
-   { dg-end-multiline-output "" { target { arm-*-eabi || { sparc-leon3-elf || { ilp32 && riscv*-*-* } } } } } */
+   { dg-end-multiline-output "" { target { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } */
 
 
 /* We're currently not able to generate a diagram for this case;

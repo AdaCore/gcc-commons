@@ -26,7 +26,7 @@ int32_t int_vla_write_element_symbolic_before_start (int32_t x, size_t n)
   │underwrite of 4 bytes│  │4 bytes│        │capacity: 'n * 4' bytes│
   ╰─────────────────────╯  ╰───────╯        ╰───────────────────────╯
 
-   { dg-end-multiline-output "" { target { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && riscv*-*-* } } } } } } */
+   { dg-end-multiline-output "" { target { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } } */
 
 /* { dg-begin-multiline-output "" }
 
@@ -45,4 +45,4 @@ int32_t int_vla_write_element_symbolic_before_start (int32_t x, size_t n)
    │underwrite of 4 bytes│   │4 bytes│      │capacity: 'n * 4' bytes│
    ╰─────────────────────╯   ╰───────╯      ╰───────────────────────╯
 
-   { dg-end-multiline-output "" { target { arm-*-eabi || { sparc-leon3-elf || { ilp32 && riscv*-*-* } } } } } */
+   { dg-end-multiline-output "" { target { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } */
