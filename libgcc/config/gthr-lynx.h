@@ -52,6 +52,10 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #undef  GTHREAD_USE_WEAK
 #define GTHREAD_USE_WEAK 0
 
+/* pthread_rwlock* functions are not available within LynxOS.  */
+#undef  GTHREAD_USE_RWLOCK
+#define GTHREAD_USE_RWLOCK 0
+
 #include "gthr-posix.h"
 
 #else
