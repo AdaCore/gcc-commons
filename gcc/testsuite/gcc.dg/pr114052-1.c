@@ -1,6 +1,7 @@
 /* { dg-do run } */
 /* { dg-require-effective-target signal } */
-/* { dg-options "-O2" } */
+/* alarm is deprecated on vxworks in kernel mode.  */
+/* { dg-options "-O2 -Wno-deprecated-declarations" } */
 
 #include <stdint.h>
 #include <unistd.h>
