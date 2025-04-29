@@ -33,7 +33,7 @@ void test2 (size_t size)
     │capacity: 'size * 4' bytes│       │4 bytes│     │overflow of 4 bytes│
     ╰──────────────────────────╯       ╰───────╯     ╰───────────────────╯
 
-   { dg-end-multiline-output "" { target { c++ || { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } } } */
+   { dg-end-multiline-output "" { target { c++ || { ! { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-e* } } } } } } } } */
 
 /* { dg-begin-multiline-output "" }
 
@@ -52,4 +52,4 @@ void test2 (size_t size)
     │capacity: 'size * 4' bytes│     │4 bytes│     │overflow of 4 bytes│
     ╰──────────────────────────╯     ╰───────╯     ╰───────────────────╯
 
-   { dg-end-multiline-output "" { target { { ! c++ } && { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-* } } } } } } } */
+   { dg-end-multiline-output "" { target { { ! c++ } && { arm-*-eabi || { sparc-leon3-elf || { ilp32 && { riscv*-*-* || powerpc*-*-e* } } } } } } } */
