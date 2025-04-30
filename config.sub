@@ -1874,6 +1874,21 @@ case $vendor in
 		;;
 esac
 
+# Map i*86-linux-gnu to x86_64-linux-gnum32, that is a native x86_64-linux
+# toolchain capable of -m32 codegen only. With this, configure
+# --build=i686-pc-linux-gnu will produce a native x86_64-linux toolchain doing
+# m32 by default and reporting i686-pc-linux-gnu from gcc -dump-machine, where
+# i686 is more representative of what that compiler does than x86_64.
+#
+# Likewise for i686-*-mingw32, mapped to x86_64-*-mingw32m32.
+
+case $cpu-$kernel-$os in
+    i*86-linux-gnu|i*86-*-mingw32)
+        cpu=x86_64
+        os=${os}m32
+        ;;
+esac
+
 echo "$cpu-$vendor-${kernel:+$kernel-}$os"
 exit
 
