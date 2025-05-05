@@ -1284,6 +1284,15 @@ aarch64*-*-gnu*)
         tmake_file="${tmake_file} aarch64/t-aarch64"
         tm_defines="${tm_defines}  TARGET_DEFAULT_ASYNC_UNWIND_TABLES=1"
 	;;
+aarch64*-*-lynx*)
+	tm_file="${tm_file} elfos.h newlib-stdint.h"
+	tm_file="${tm_file} aarch64/aarch64-elf.h aarch64/aarch64-errata.h"
+	tm_file="${tm_file} aarch64/aarch64-lynx178.h lynx178.h"
+	extra_options="${extra_options} lynx.opt"
+	tmake_file="${tmake_file} aarch64/t-aarch64"
+	# thread_file=lynx
+	use_gcc_stdint=wrap
+	;;
 aarch64*-wrs-vxworks*)
         tm_file="${tm_file} elfos.h aarch64/aarch64-elf.h"
         tm_file="${tm_file} vx-common.h vxworks.h aarch64/aarch64-vxworks.h"

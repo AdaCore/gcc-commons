@@ -44,11 +44,19 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 # endif
 #endif
 
+#ifndef GTHREAD_USE_RWLOCK
+# if !defined(__cplusplus)
+#  define GTHREAD_USE_RWLOCK 1
+# else
+#  define GTHREAD_USE_RWLOCK 0
+# endif
+#endif
+
 typedef pthread_t __gthread_t;
 typedef pthread_key_t __gthread_key_t;
 typedef pthread_once_t __gthread_once_t;
 typedef pthread_mutex_t __gthread_mutex_t;
-#ifndef __cplusplus
+#if GTHREAD_USE_RWLOCK
 typedef pthread_rwlock_t __gthread_rwlock_t;
 #endif
 typedef pthread_mutex_t __gthread_recursive_mutex_t;
@@ -61,7 +69,7 @@ typedef struct timespec __gthread_time_t;
 
 #define __GTHREAD_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
 #define __GTHREAD_MUTEX_INIT_FUNCTION __gthread_mutex_init_function
-#ifndef __cplusplus
+#if GTHREAD_USE_RWLOCK
 #define __GTHREAD_RWLOCK_INIT PTHREAD_RWLOCK_INITIALIZER
 #endif
 #define __GTHREAD_ONCE_INIT PTHREAD_ONCE_INIT
@@ -141,7 +149,7 @@ __gthrw(pthread_mutexattr_init)
 __gthrw(pthread_mutexattr_settype)
 __gthrw(pthread_mutexattr_destroy)
 
-#ifndef __cplusplus
+#if GTHREAD_USE_RWLOCK
 __gthrw(pthread_rwlock_rdlock)
 __gthrw(pthread_rwlock_tryrdlock)
 __gthrw(pthread_rwlock_wrlock)
@@ -898,7 +906,7 @@ __gthread_cond_destroy (__gthread_cond_t* __cond)
   return __gthrw_(pthread_cond_destroy) (__cond);
 }
 
-#ifndef __cplusplus
+#if GTHREAD_USE_RWLOCK
 static inline int
 __gthread_rwlock_rdlock (__gthread_rwlock_t *__rwlock)
 {
@@ -943,7 +951,7 @@ __gthread_rwlock_unlock (__gthread_rwlock_t *__rwlock)
   else
     return 0;
 }
-#endif
+#endif /* GTHREAD_USE_RWLOCK */
 
 #endif /* _LIBOBJC */
 
