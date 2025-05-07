@@ -245,6 +245,14 @@ warn_type_compatibility_p (tree prevailing_type, tree type,
 		       (TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm1))),
 			TREE_VALUE (parm2),
 			false, true);
+	    else if (TREE_CODE (TREE_VALUE (parm2)) == UNION_TYPE
+		     && TYPE_TRANSPARENT_AGGR (TREE_VALUE (parm2))
+		     && TREE_CODE (TREE_VALUE (parm1)) != UNION_TYPE
+		     && common_or_extern)
+	      lev |= warn_type_compatibility_p
+		       (TREE_VALUE (parm1),
+			TREE_TYPE (TYPE_FIELDS (TREE_VALUE (parm2))),
+			false, true);
 	    else
 	      lev |= warn_type_compatibility_p (TREE_VALUE (parm1),
 						TREE_VALUE (parm2),
@@ -719,7 +727,8 @@ lto_symtab_merge_decls_2 (symtab_node *first, bool diagnosed_p)
 
       int level = warn_type_compatibility_p (TREE_TYPE (prevailing->decl),
 					     TREE_TYPE (decl),
-					     DECL_COMDAT (decl));
+					     DECL_COMMON (decl)
+					     || DECL_EXTERNAL (decl));
       if (level)
 	{
 	  bool diag = false;
