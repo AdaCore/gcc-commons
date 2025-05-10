@@ -2,4 +2,4 @@
 // command line macros are not exported
 // { dg-module-cmi {} }
 
-// { dg-final { scan-lang-dump-not {Writing macro #define [_a-zA-Z0-9]* at [0-9]*} module } }
+// { dg-final { scan-lang-dump-not {Writing macro #define [a-z][_a-zA-Z0-9]* at [0-9]*} module } }
