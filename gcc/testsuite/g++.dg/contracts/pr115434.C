@@ -2,7 +2,7 @@
 
 // { dg-do run }
 // { dg-options "-std=c++20 -fcontracts -fcontract-continuation-mode=on" }
-
+// { dg-skip-if "requires hosted libstdc++ for stdc++exp" { ! hostedlib } }
 
 void foo (const int b)
 [[ post: b == 9 ]]  // contract not checked
