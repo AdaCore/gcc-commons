@@ -12,4 +12,6 @@ foo (long i, long cond)
   return i+1;
 }
 
-/* { dg-final { scan-rtl-dump-times "Performing shrink-wrapping" 1 "pro_and_epilogue" } } */
+/* Before power6, i is preserved in a call-saved register rather than in
+   memory, which prevents shrink-wrapping.  */
+/* { dg-final { scan-rtl-dump-times "Performing shrink-wrapping" 1 "pro_and_epilogue" { target has_arch_pwr6 } } } */
