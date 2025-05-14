@@ -16,7 +16,7 @@
 #elif defined(__i386__)
 #  define SIZE 248
 #elif defined(__x86_64__)
-#  ifndef _WIN64
+#  if !defined(_WIN64) && !defined(_WRS_KERNEL)
 #    define SIZE 356
 #  else
 #    define SIZE (256 - 24)
