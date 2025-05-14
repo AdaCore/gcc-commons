@@ -28,14 +28,6 @@ swap (__fp16, __fp16);
 ** )
 ** ...
 */
-/*
-** F: { target arm_little_endian }
-** ...
-**	str	r2, \[sp, #4\]
-**	bl	swap
-**	ldrh	r0, \[sp, #4\]	@ __fp16
-** ...
-*/
 __fp16
 F (__fp16 a, __fp16 b, __fp16 c)
 {
