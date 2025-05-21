@@ -7,7 +7,7 @@ void run(void (*)());
 ** foo:
 **	...
 **	smstop	sm
-**	bl	__clear_cache
+**	bl	.*ache.*
 **	smstart	sm
 **	add	x0, .*
 **	smstop	sm
