@@ -6,6 +6,16 @@
 extern void abort (void);
 extern void exit (int);
 
+#ifdef __VXWORKS__
+/* vxworks offers libatomic in libc, but not __atomic_feraiseexcept.  No FP
+   exceptions are expected in this testcase, so define the symbol so that the
+   remainder of the test gets a chance to run.  */
+void
+__atomic_feraiseexcept (int excepts __attribute__ ((__unused__)))
+{
+}
+#endif
+
 #define TEST_INCDEC(TYPE, VALUE, PREOP, POSTOP, PRE_P, CHANGE)		\
   do									\
     {									\
