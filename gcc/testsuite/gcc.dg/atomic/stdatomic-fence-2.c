@@ -1,7 +1,6 @@
 /* Test atomic_*_fence routines for existence and execution with each
    valid memory model.  Out-of-line function calls.  */
 /* { dg-do run } */
-/* { dg-do-if compile { target *-*-vxworks* } } */
 /* { dg-options "-std=c11 -pedantic-errors" } */
 
 #include <stdatomic.h>

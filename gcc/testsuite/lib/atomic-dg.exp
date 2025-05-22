@@ -71,11 +71,7 @@ proc atomic_init { args } {
 	}
     }
 
-    if { [istarget *-*-vxworks*] } {
-	# vxworks provides libatomic as part of libc.
-    } else {
-	append link_flags " -latomic "
-    }
+    append link_flags " -latomic "
 
     if [info exists TEST_ALWAYS_FLAGS] {
 	set atomic_saved_TEST_ALWAYS_FLAGS $TEST_ALWAYS_FLAGS
