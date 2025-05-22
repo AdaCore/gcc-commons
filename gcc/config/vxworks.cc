@@ -161,16 +161,8 @@ vxworks_override_options (void)
   /* PIC is only supported for RTPs.  flags_pic might be < 0 here, in
      contexts where the corresponding switches are not processed,
      e.g. from --help.  We are not generating code in such cases.  */
-  if (flag_pic > 0)
-    {
-#ifdef VXWORKS_CONDITIONAL_PIC
-      if (!VXWORKS_CONDITIONAL_PIC)
-	error ("PIC is not available in this configuration");
-      else
-#endif
-      if (!TARGET_VXWORKS_RTP)
-	error ("PIC is only supported for RTPs");
-    }
+  if (flag_pic > 0 && !TARGET_VXWORKS_RTP)
+    error ("PIC is only supported for RTPs");
 
   /* VxWorks comes with non-gdb debuggers which only support strict dwarf
      up to certain versions, as controlled by DWARF_VERSION_DEFAULT.  */
