@@ -2,7 +2,6 @@
    function calls.  */
 /* The test needs a lockless atomic implementation.  */
 /* { dg-do run } */
-/* { dg-do-if compile { target *-*-vxworks* } } */
 /* { dg-options "-std=c11 -pedantic-errors" } */
 
 #include <stdatomic.h>
