@@ -30892,14 +30892,8 @@ arm_frame_pointer_required (void)
     {
       HOST_WIDE_INT size = get_frame_size ();
 
-      /* That's irrelevant if there is no stack adjustment.
-	 Unfortunately, making the frame_pointer required during
-	 lra_elimination (say, if spilling creates the very first
-	 stack slot) gets elimination very confused:
-	 lra_update_fp2sp_elimination resets fp2sp elimination but in
-	 a way that prevents update_reg_eliminate from recovering
-	 correctly.  */
-      if (false && size <= 0)
+      /* That's irrelevant if there is no stack adjustment.  */
+      if (size <= 0)
 	return false;
 
       /* That's relevant only if there is a stack probe.  */
