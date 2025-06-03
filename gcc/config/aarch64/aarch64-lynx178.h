@@ -29,6 +29,9 @@
 #undef CPP_SPEC
 #define CPP_SPEC CPP_OS_LYNX_SPEC
 
+#undef  CC1_SPEC
+#define CC1_SPEC "%{G*} %{!fno-pic:%{!fno-PIC:%{!fpic:%{!fPIC: -fPIC}}}}"
+
 #undef LINK_SPEC
 #define LINK_SPEC				\
   LINK_OS_LYNX_SPEC				\
