@@ -32,7 +32,7 @@
 
 #include "tconfig.h"
 #include "tsystem.h"
-#if !defined(inhibit_libc) && !defined(__OpenBSD__)
+#if !defined(inhibit_libc) && !defined(__OpenBSD__) && !defined(__QNXNTO__)
 #include <elf.h>		/* Get DT_CONFIG.  */
 #endif
 #include "coretypes.h"
@@ -83,9 +83,30 @@
 # define USE_PT_GNU_EH_FRAME
 #endif
 
+
+#if !defined(inhibit_libc) && defined(HAVE_LD_EH_FRAME_HDR) \
+    && defined(__QNXNTO__) && _NTO_VERSION >= 660
+#if __PTR_BITS__ == 32
+# define ElfW(type) Elf32_##type
+#elif __PTR_BITS__ == 64
+# define ElfW(type) Elf64_##type
+#else
+#error __PTR_BITS_ not defined
+#endif
+# define USE_PT_GNU_EH_FRAME
+#endif
+
+
+
+
 #if defined(USE_PT_GNU_EH_FRAME)
 
+#if defined(__QNXNTO__)
+// QNX doesn't provide link.h directly, but sys/link.h
+#include <sys/link.h>
+#else
 #include <link.h>
+#endif
 
 #ifndef __RELOC_POINTER
 # define __RELOC_POINTER(ptr, base) ((ptr) + (base))

@@ -1,0 +1,19 @@
+LIB1ASMSRC   = aarch64/lib1funcs.asm
+LIB1ASMFUNCS = _aarch64_sync_cache_range
+
+T_CPPFLAGS=-DTARGET_ALIAS=\"$(target_alias)\"
+
+# Remove stdarg.h and stddef.h from USER_H. Those are provided by QNX.
+USER_H = $(srcdir)/ginclude/float.h \
+	 $(srcdir)/ginclude/iso646.h \
+	 $(srcdir)/ginclude/stdbool.h \
+	 $(srcdir)/ginclude/varargs.h \
+	 $(srcdir)/ginclude/stdfix.h \
+	 $(srcdir)/ginclude/stdnoreturn.h \
+	 $(srcdir)/ginclude/stdalign.h \
+	 $(srcdir)/ginclude/stdatomic.h \
+	 $(EXTRA_HEADERS)
+
+# This is a cross port assumed to have a sysroot set and we rely on
+# SYSROOT_HEADERS_SUFFIX_SPEC alone to locate the headers.
+NATIVE_SYSTEM_HEADER_DIR =
