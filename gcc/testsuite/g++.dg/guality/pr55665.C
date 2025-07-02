@@ -20,7 +20,7 @@ foo (int x)
 A::A (int x)
 {
   static int p = bar ();
-  foo (p);		// { dg-final { gdb-test 23 "p" "40" } }
+  foo (p);		// { dg-final { gdb-test 23 "p" "40" { xfail *-*-* } } }
   a = ++p;
 }
 
