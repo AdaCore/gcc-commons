@@ -2118,6 +2118,12 @@ i386_except_unwind_info (struct gcc_options *opts)
     return UI_SJLJ;
 #endif
 
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
+    return UI_SJLJ;
+#endif
+
   /* On windows 64, prefer SEH exceptions over anything else.  */
   if (TARGET_64BIT && DEFAULT_ABI == MS_ABI && opts->x_flag_unwind_tables)
     return UI_SEH;

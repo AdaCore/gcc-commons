@@ -1898,6 +1898,19 @@ if test $force_sjlj_exceptions = yes; then
     [Define 0/1 to force the choice for exception handling model.])
 fi
 
+# With both Native and Setjmp/Longjmp based exception handling.
+AC_ARG_ENABLE(dual-exceptions,
+[AS_HELP_STRING([--enable-dual-exceptions],
+                [use native and setjmp/longjmp exception handling])],
+[dual=`if test $enableval = yes; then echo 1; else echo 0; fi`
+AC_DEFINE_UNQUOTED(CONFIG_DUAL_EXCEPTIONS, $dual,
+  [Define 1 to enable dual exception handling model.])])
+
+if test x$sjlj = x1 && test x$dual = x1; then
+  echo "sjlj-exceptions and dual-exceptions are mutually exclusive" 1>&2
+  exit 1
+fi
+
 # Windows32 UTF-8 manifest support for running the driver and compiler
 # executables with the UTF-8 active code page on mingw hosts.
 # Non-mingw hosts ignore this option.

@@ -21,6 +21,8 @@
    see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#ifndef __USING_SJLJ_EXCEPTIONS__
+
 #pragma GCC target ("general-regs-only")
 #include "unwind.h"
 
@@ -433,3 +435,5 @@ _Unwind_GetTextRelBase (_Unwind_Context *context __attribute__ ((unused)))
 {
   abort ();
 }
+
+#endif /* USING_SJLJ_EXCEPTIONS */

@@ -27,6 +27,12 @@
 #ifndef UNWIND_ARM_H
 #define UNWIND_ARM_H
 
+#ifdef __USING_SJLJ_EXCEPTIONS__
+
+#include "unwind-generic.h"
+
+#else
+
 #include "unwind-arm-common.h"
 
 #define UNWIND_STACK_REG 13
@@ -116,3 +122,5 @@ static inline _Unwind_Ptr _Unwind_gnu_Find_got (_Unwind_Ptr ptr)
 #endif
 
 #endif /* defined UNWIND_ARM_H */
+
+#endif /* USING_SJLJ_EXCEPTIONS */

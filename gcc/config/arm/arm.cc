@@ -30436,6 +30436,9 @@ arm_output_ttype (rtx x)
 static void
 arm_asm_emit_except_personality (rtx personality)
 {
+  if (arm_except_unwind_info (&global_options) != UI_TARGET)
+    return;
+
   fputs ("\t.personality\t", asm_out_file);
   output_addr_const (asm_out_file, personality);
   fputc ('\n', asm_out_file);

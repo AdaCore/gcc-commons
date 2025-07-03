@@ -1266,6 +1266,11 @@ Force use of the @code{setjmp}/@code{longjmp}-based scheme for exceptions.
 @samp{configure} ordinarily picks the correct value based on the platform.
 Only use this option if you are sure you need a different setting.
 
+@item --enable-dual-exceptions
+Enable use of both the native and the @code{setjmp}/@code{longjmp}-based
+schemes for exceptions.  This option is useful only if these schemes are
+different and is mutually exclusive with @option{--enable-sjlj-exceptions}.
+
 @item --enable-vtable-verify
 Specify whether to enable or disable the vtable verification feature.
 Enabling this feature causes libstdc++ to be built with its virtual calls
