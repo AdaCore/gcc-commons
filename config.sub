@@ -1880,7 +1880,15 @@ esac
 # m32 by default and reporting i686-pc-linux-gnu from gcc -dump-machine, where
 # i686 is more representative of what that compiler does than x86_64.
 #
-# Likewise for i686-*-mingw32, mapped to x86_64-*-mingw32m32.
+# Likewise for i686-*-mingw32, mapped to x86_64-*-mingw32m32. Also
+# replace the legacy "pc" vendor by "w64" to convey that we actually
+# rely on a mingw-w64 runtime.
+
+case $cpu-$vendor-$os in
+    i*86-pc-mingw32)
+        vendor=w64
+        ;;
+esac
 
 case $cpu-$kernel-$os in
     i*86-linux-gnu|i*86-*-mingw32)
