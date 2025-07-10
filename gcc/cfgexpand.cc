@@ -2569,16 +2569,6 @@ maybe_cleanup_end_of_block (edge e, rtx_insn *last)
     }
 }
 
-/* Return true if jumps are cheap and the target does not support
-   conditional compare.  */
-
-static bool
-has_cheap_jumps_and_no_conditional_compare (void)
-{
-  return targetm.gen_ccmp_first == NULL
-	 && BRANCH_COST (optimize_insn_for_speed_p (), false) < 4;
-}
-
 /* A subroutine of expand_gimple_basic_block.  Expand one GIMPLE_COND.
    Returns a new basic block if we've terminated the current basic
    block and created a new one.  */
@@ -2629,9 +2619,11 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
 	    }
 	  /* If jumps are cheap and the target does not support conditional
 	     compare, turn some more codes into jumpy sequences.  */
-	  else if (has_cheap_jumps_and_no_conditional_compare ())
+	  else if (BRANCH_COST (optimize_insn_for_speed_p (), false) < 4
+		   && targetm.gen_ccmp_first == NULL)
 	    {
 	      if ((code2 == BIT_AND_EXPR
+		   && TYPE_PRECISION (TREE_TYPE (op0)) == 1
 		   && TREE_CODE (gimple_assign_rhs2 (second)) != INTEGER_CST)
 		  || code2 == TRUTH_AND_EXPR)
 		{
@@ -5771,21 +5763,11 @@ reorder_operands (basic_block bb)
 	  lattice[i] += lattice[gimple_uid (def_stmt)];
 	}
       i++;
-      if (!is_gimple_assign (stmt))
+      if (!is_gimple_assign (stmt)
+	  || !commutative_tree_code (gimple_assign_rhs_code (stmt)))
 	continue;
-      enum tree_code code = gimple_assign_rhs_code (stmt);
-      if (!commutative_tree_code (code))
-	continue;
-      /* Do not change operations expand_gimple_cond can turn into jumps.  */
-      if (TREE_CODE (TREE_TYPE (gimple_assign_lhs (stmt))) == BOOLEAN_TYPE
-	  && (code == TRUTH_AND_EXPR
-	      || code == TRUTH_OR_EXPR
-	      || code == BIT_AND_EXPR
-	      || code == BIT_IOR_EXPR)
-	  && has_cheap_jumps_and_no_conditional_compare ())
-	continue;
-      op0 = gimple_assign_rhs1 (stmt);
-      op1 = gimple_assign_rhs2 (stmt);
+      op0 = gimple_op (stmt, 1);
+      op1 = gimple_op (stmt, 2);
       if (TREE_CODE (op0) != SSA_NAME
 	  || TREE_CODE (op1) != SSA_NAME)
 	continue;
