@@ -123,7 +123,7 @@ static int *bb_postorder;
 static inline bool
 keep_all_vdefs_p ()
 {
-  return optimize_debug;
+  return !optimize || optimize_debug;
 }
 
 /* 1 if CALLEE is the function __cxa_atexit.
@@ -368,6 +368,8 @@ checks_return_value_of_removable_allocation_p (gimple *stmt)
 static void
 mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 {
+  tree lhs = NULL_TREE;
+
   /* Statements that are implicitly live.  Most function calls, asm
      and return statements are required.  Labels and GIMPLE_BIND nodes
      are kept because they are control flow, and we have no way of
@@ -400,9 +402,8 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	    return;
 	  }
 
-	if (is_removable_allocation_p (call, false))
+	if (optimize && is_removable_allocation_p (call, false))
 	  return;
-
 
 	/* For __cxa_atexit calls, don't mark as necessary right away. */
 	if (is_removable_cxa_atexit_call (call))
@@ -419,6 +420,7 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	    mark_stmt_necessary (call, true);
 	    return;
 	  }
+	lhs = gimple_call_lhs (stmt);
 	break;
       }
 
@@ -454,15 +456,15 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
 	 not necessary in aggressive mode.  */
       if (gimple_clobber_p (stmt) && !zero_ssa_operands (stmt, SSA_OP_USE))
 	return;
+      lhs = gimple_assign_lhs (stmt);
       break;
 
     default:
       break;
     }
 
-  /* If the statement has volatile operands, it needs to be preserved.
-     Same for statements that can alter control flow in unpredictable
-     ways.  */
+  /* If the statement has volatile operands, it needs to be preserved.  Same
+     for statements that can alter control flow in unpredictable ways.  */
   if (gimple_has_side_effects (stmt) || is_ctrl_altering_stmt (stmt))
     {
       mark_stmt_necessary (stmt, true);
@@ -486,7 +488,16 @@ mark_stmt_if_obviously_necessary (gimple *stmt, bool aggressive)
       return;
     }
 
-  return;
+  /* If not optimizing, assignments to user variables need to be preserved.  */
+  if (!optimize
+      && lhs
+      && TREE_CODE (lhs) == SSA_NAME
+      && SSA_NAME_VAR (lhs)
+      && !DECL_IGNORED_P (SSA_NAME_VAR (lhs)))
+    {
+      mark_stmt_necessary (stmt, true);
+      return;
+    }
 }
 
 
@@ -1600,6 +1611,10 @@ eliminate_unnecessary_stmts (bool aggressive)
 	      if (name
 		  && TREE_CODE (name) == SSA_NAME
 		  && !bitmap_bit_p (processed, SSA_NAME_VERSION (name))
+		  /* Avoid doing so for user variables if not optimizing.  */
+		  && (optimize
+		      || !SSA_NAME_VAR (name)
+		      || DECL_IGNORED_P (SSA_NAME_VAR (name)))
 		  /* Avoid doing so for allocation calls which we
 		     did not mark as necessary, it will confuse the
 		     special logic we apply to malloc/free pair removal.  */
@@ -2240,6 +2255,46 @@ gimple_opt_pass *
 make_pass_dce (gcc::context *ctxt)
 {
   return new pass_dce (ctxt);
+}
+
+namespace {
+
+const pass_data pass_data_dce_O0 =
+{
+  GIMPLE_PASS, /* type */
+  "dce0", /* name */
+  OPTGROUP_NONE, /* optinfo_flags */
+  TV_TREE_DCE, /* tv_id */
+  ( PROP_cfg | PROP_ssa ), /* properties_required */
+  0, /* properties_provided */
+  0, /* properties_destroyed */
+  0, /* todo_flags_start */
+  0, /* todo_flags_finish */
+};
+
+class pass_dce_O0 : public gimple_opt_pass
+{
+public:
+  pass_dce_O0 (gcc::context *ctxt)
+    : gimple_opt_pass (pass_data_dce_O0, ctxt)
+  {}
+
+  /* opt_pass methods: */
+  opt_pass * clone () final override { return new pass_dce_O0 (m_ctxt); }
+  bool gate (function *) final override { return !optimize && flag_tree_dce != 0; }
+  unsigned int execute (function *) final override
+    {
+      return perform_tree_ssa_dce (/*aggressive=*/false);
+    }
+
+}; // class pass_dce_O0
+
+} // anon namespace
+
+gimple_opt_pass *
+make_pass_dce_O0 (gcc::context *ctxt)
+{
+  return new pass_dce_O0 (ctxt);
 }
 
 namespace {
