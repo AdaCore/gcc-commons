@@ -79,4 +79,9 @@
 #define TARGET_ASM_CONSTRUCTOR default_named_section_asm_out_constructor
 #define TARGET_ASM_DESTRUCTOR default_named_section_asm_out_destructor
 
+/* R18 is reserved by the Lynx178 kernel to handle interrupts.  */
+#undef  STATIC_CHAIN_REGNUM
+#define STATIC_CHAIN_REGNUM 9
+#define TARGET_OS_USES_R18
+
 #endif  /* GCC_AARCH64_LYNX_H */
