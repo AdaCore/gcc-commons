@@ -2344,6 +2344,7 @@ register_known_functions (known_function_manager &kfm,
     kfm.add ("___errno", make_unique<kf_errno_location> ());
     kfm.add ("__error", make_unique<kf_errno_location> ());
     kfm.add ("__errno", make_unique<kf_errno_location> ());
+    kfm.add ("__get_errno_ptr", make_unique<kf_errno_location> ());
   }
 
   /* Language-specific support functions.  */
