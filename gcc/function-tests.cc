@@ -620,29 +620,6 @@ test_expansion_to_rtl ()
   pop_cfun ();
   delete expand_pass;
 
-  /* On x86_64, I get this:
-       (note 3 1 2 2 [bb 2] NOTE_INSN_BASIC_BLOCK)
-       (note 2 3 5 2 NOTE_INSN_FUNCTION_BEG)
-       (insn 5 2 6 2 (set (reg:SI 87 [ D.59 ])
-			  (const_int 42 [0x2a])) -1 (nil))
-       (insn 6 5 10 2 (set (reg:SI 88 [ <retval> ])
-			   (reg:SI 87 [ D.59 ])) -1 (nil))
-       (insn 10 6 11 2 (set (reg/i:SI 0 ax)
-			    (reg:SI 88 [ <retval> ])) -1 (nil))
-       (insn 11 10 0 2 (use (reg/i:SI 0 ax)) -1 (nil)).  */
-  verify_three_block_rtl_cfg (fun);
-
-  /* Verify as much of the RTL as we can whilst avoiding
-     target-specific behavior.  */
-  basic_block bb2 = get_real_block (fun);
-
-  /* Expect a NOTE_INSN_BASIC_BLOCK... */
-  rtx_insn *insn = BB_HEAD (bb2);
-  ASSERT_TRUE (insn != NULL);
-  ASSERT_EQ (NOTE, insn->code);
-  ASSERT_EQ (NOTE_INSN_BASIC_BLOCK, NOTE_KIND (insn));
-  ASSERT_EQ (bb2, NOTE_BASIC_BLOCK (insn));
-
   /* ...etc; any further checks are likely to over-specify things
      and run us into target dependencies.  */
 

@@ -44,6 +44,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "emit-rtl.h"
 #include "cselib.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "cfgloop.h"
 #include "cfgrtl.h"
 #include "cfganal.h"
@@ -105,6 +106,29 @@ update_forwarder_flag (basic_block bb)
   else
     bb->flags &= ~BB_FORWARDER_BLOCK;
 }
+
+/* BB is a forwarder block about to be bypassed.  If possible, move the
+   debug insns it may contain to its single successor.  */
+
+static void
+move_debug_insns_from_forwarder_block (basic_block bb)
+{
+  basic_block succ = single_succ (bb);
+  rtx_insn *after, *insn, *curr;
+
+  /* Move debug insns only if the successor has a single predecessor.  */
+  if (succ == EXIT_BLOCK_PTR_FOR_FN (cfun) || !single_pred_p (succ))
+    return;
+
+  after = BB_HEAD (succ);
+  if (LABEL_P (after))
+    after = NEXT_INSN (after);
+
+  /* Inserting at a fixed place is LIFO so we must proceed backward.  */
+  FOR_BB_INSNS_REVERSE_SAFE (bb, insn, curr)
+    if (DEBUG_INSN_P (insn))
+      reorder_insns (insn, insn, after);
+}
 
 /* Simplify a conditional jump around an unconditional jump.
    Return true if something changed.  */
@@ -148,7 +172,6 @@ try_simplify_condjump (basic_block cbranch_block)
      must be left untouched (they are required to make it safely across
      partition boundaries).  See the comments at the top of
      bb-reorder.cc:partition_hot_cold_basic_blocks for complete details.  */
-
   if (BB_PARTITION (jump_block) != BB_PARTITION (jump_dest_block)
       || (cbranch_jump_edge->flags & EDGE_CROSSING))
     return false;
@@ -156,10 +179,15 @@ try_simplify_condjump (basic_block cbranch_block)
   /* The conditional branch must target the block after the
      unconditional branch.  */
   cbranch_dest_block = cbranch_jump_edge->dest;
-
   if (cbranch_dest_block == EXIT_BLOCK_PTR_FOR_FN (cfun)
       || jump_dest_block == EXIT_BLOCK_PTR_FOR_FN (cfun)
       || !can_fallthru (jump_block, cbranch_dest_block))
+    return false;
+
+  /* If we aren't optimizing CFG and the single successor edge of the jump
+     block is the only place in RTL which holds some unique locus, punt.  */
+  if (!optimize_cfg
+      && unique_locus_on_edge_between_p (jump_block, jump_dest_block, true))
     return false;
 
   /* Invert the conditional branch.  */
@@ -442,9 +470,9 @@ try_forward_edges (int mode, basic_block b)
 	      new_target = single_succ (target);
 	      if (target == new_target)
 		counter = n_basic_blocks_for_fn (cfun);
-	      else if (!optimize)
+	      else if (!optimize_cfg)
 		{
-		  /* When not optimizing, ensure that edges or forwarder
+		  /* When not optimizing CFG, ensure that edges or forwarder
 		     blocks with different locus are not optimized out.  */
 		  location_t new_locus = single_succ_edge (target)->goto_locus;
 		  location_t locus = goto_locus;
@@ -464,7 +492,17 @@ try_forward_edges (int mode, basic_block b)
 		      if (last && INSN_P (last))
 			new_locus = INSN_LOCATION (last);
 		      else
-			new_locus = UNKNOWN_LOCATION;
+			{
+			  /* Preserve the location of debug insns if the block
+			     doesn't contain anything else and they cannot be
+			     moved to the single successor.  */
+			  if (DEBUG_INSN_P (BB_END (target))
+			      && !single_pred_p (single_succ (target))
+			      && !single_succ_p (single_succ (target)))
+			    new_locus = INSN_LOCATION (BB_END (target));
+			  else
+			    new_locus = UNKNOWN_LOCATION;
+			}
 
 		      if (LOCATION_LOCUS (new_locus) != UNKNOWN_LOCATION
 			  && LOCATION_LOCUS (locus) != UNKNOWN_LOCATION
@@ -475,7 +513,14 @@ try_forward_edges (int mode, basic_block b)
 			  if (LOCATION_LOCUS (new_locus) != UNKNOWN_LOCATION)
 			    locus = new_locus;
 
-			  goto_locus = locus;
+			  /* Forward the goto_locus as well, unless it is
+			     already present on the cond jump in B.  */
+			  if (!(any_condjump_p (BB_END (b))
+				&& INSN_LOCATION (BB_END (b)) == locus))
+			    goto_locus = locus;
+
+			  if (MAY_HAVE_DEBUG_INSNS)
+			    move_debug_insns_from_forwarder_block (target);
 			}
 		    }
 		}
@@ -2765,6 +2810,9 @@ try_optimize_cfg (int mode)
 			     "Deleting fallthru block %i.\n",
 			     b->index);
 
+		  if (MAY_HAVE_DEBUG_INSNS)
+		    move_debug_insns_from_forwarder_block (b);
+
 		  c = ((b->prev_bb == ENTRY_BLOCK_PTR_FOR_FN (cfun))
 		       ? b->next_bb : b->prev_bb);
 		  redirect_edge_succ_nodup (single_pred_edge (b),
@@ -2818,12 +2866,34 @@ try_optimize_cfg (int mode)
 		  && onlyjump_p (BB_END (b))
 		  && bb_is_just_return (single_succ (b), &ret, &use))
 		{
-		  if (redirect_jump (as_a <rtx_jump_insn *> (BB_END (b)),
-				     PATTERN (ret), 0))
+		  edge e = single_succ_edge (b);
+
+		  /* If we are preserving the CFG and the edge holds an unique
+		     locus, we cannot redirect the jump because this would
+		     create a non-fallthru edge to the exit block that the
+		     fixup code in fixup_reorder_chain cannot handle.  */
+		  if (flag_preserve_control_flow
+		      && LOCATION_LOCUS (e->goto_locus) != UNKNOWN_LOCATION
+		      && e->goto_locus != INSN_LOCATION (BB_END (b)))
+		    ;
+		  else if (redirect_jump (as_a <rtx_jump_insn *> (BB_END (b)),
+					  PATTERN (ret), 0))
 		    {
 		      if (use)
 			emit_insn_before (copy_insn (PATTERN (use)),
 					  BB_END (b));
+
+		      if (MAY_HAVE_DEBUG_INSNS
+			  && ANY_RETURN_P (PATTERN (BB_END (b))))
+			{
+			  rtx_insn *insn;
+
+			  FOR_BB_INSNS (single_succ (b), insn)
+			    if (DEBUG_INSN_P (insn))
+			      emit_copy_of_insn_after (insn,
+						       PREV_INSN (BB_END (b)));
+			}
+
 		      if (dump_file)
 			fprintf (dump_file, "Changed jump %d->%d to return.\n",
 				 b->index, single_succ (b)->index);
@@ -2838,7 +2908,8 @@ try_optimize_cfg (int mode)
 		 respective conditional return.  */
 	      if (EDGE_COUNT (b->succs) == 2
 		  && any_condjump_p (BB_END (b))
-		  && bb_is_just_return (BRANCH_EDGE (b)->dest, &ret, &use))
+		  && bb_is_just_return (BRANCH_EDGE (b)->dest, &ret, &use)
+		  && !flag_preserve_control_flow)
 		{
 		  if (redirect_jump (as_a <rtx_jump_insn *> (BB_END (b)),
 				     PATTERN (ret), 0))
@@ -2863,7 +2934,8 @@ try_optimize_cfg (int mode)
 	      if (EDGE_COUNT (b->succs) == 2
 		  && BRANCH_EDGE (b)->dest != EXIT_BLOCK_PTR_FOR_FN (cfun)
 		  && any_condjump_p (BB_END (b))
-		  && bb_is_just_return (FALLTHRU_EDGE (b)->dest, &ret, &use))
+		  && bb_is_just_return (FALLTHRU_EDGE (b)->dest, &ret, &use)
+		  && !flag_preserve_control_flow)
 		{
 		  if (invert_jump (as_a <rtx_jump_insn *> (BB_END (b)),
 				   JUMP_LABEL (BB_END (b)), 0))

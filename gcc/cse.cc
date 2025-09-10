@@ -6945,8 +6945,11 @@ insn_live_p (rtx_insn *insn, int *counts)
       if (DEBUG_MARKER_INSN_P (insn))
 	return true;
 
+      /* If we are preserving the control flow, preserve debug insns for
+	 their source location.  */
       if (DEBUG_BIND_INSN_P (insn)
-	  && TREE_VISITED (INSN_VAR_LOCATION_DECL (insn)))
+	  && TREE_VISITED (INSN_VAR_LOCATION_DECL (insn))
+	  && !flag_preserve_control_flow)
 	return false;
 
       return true;

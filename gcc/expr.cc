@@ -10805,7 +10805,7 @@ expand_expr_real_2 (const_sepops ops, rtx target, machine_mode tmode,
 
 	rtx_code_label *lab1 = gen_label_rtx ();
 	jumpifnot_1 (code, treeop0, treeop1, lab1,
-		     profile_probability::uninitialized ());
+		     profile_probability::uninitialized (), loc);
 
 	if (TYPE_PRECISION (type) == 1 && !TYPE_UNSIGNED (type))
 	  emit_move_insn (target, constm1_rtx);

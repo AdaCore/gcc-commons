@@ -369,11 +369,11 @@ genericize_c_loop (tree *stmt_p, location_t start_locus, tree cond, tree body,
 		{
 		  entry = build1 (LABEL_EXPR, void_type_node,
 				  create_artificial_label (start_locus));
-		  t = build1_loc (start_locus, GOTO_EXPR, void_type_node,
+		  t = build1_loc (cond_locus, GOTO_EXPR, void_type_node,
 				  LABEL_EXPR_LABEL (entry));
 		}
 	      else
-		t = build1_loc (start_locus, GOTO_EXPR, void_type_node,
+		t = build1_loc (cond_locus, GOTO_EXPR, void_type_node,
 				get_bc_label (bc_continue));
 	      append_to_statement_list (t, &stmt_list);
 	    }

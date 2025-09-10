@@ -40,6 +40,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "reload.h"
 #include "cselib.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "dbgcnt.h"
 #include "function-abi.h"
 #include "rtl-iter.h"
@@ -111,7 +112,13 @@ reload_cse_simplify (rtx_insn *insn, rtx testreg)
       if (!count && cselib_redundant_set_p (body))
 	{
 	  if (check_for_inc_dec (insn))
-	    delete_insn_and_edges (insn);
+	    {
+	      if (REG_P (SET_DEST (body))
+		  && !optimize_cfg
+		  && preserve_location_for_nop (insn))
+		emit_insn_after (gen_nop (), insn);
+	      delete_insn_and_edges (insn);
+	    }
 	  /* We're done with this insn.  */
 	  goto done;
 	}

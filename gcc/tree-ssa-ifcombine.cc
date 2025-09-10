@@ -1369,6 +1369,7 @@ public:
   {}
 
   /* opt_pass methods: */
+  bool gate (function *) final override { return !flag_preserve_control_flow; }
   unsigned int execute (function *) final override;
 
 }; // class pass_tree_ifcombine

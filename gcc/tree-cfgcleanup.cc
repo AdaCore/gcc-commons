@@ -26,6 +26,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "gimple.h"
 #include "cfghooks.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "ssa.h"
 #include "diagnostic-core.h"
 #include "fold-const.h"
@@ -377,8 +378,8 @@ tree_forwarder_block_p (basic_block bb, bool phi_wanted)
       if (e->src == ENTRY_BLOCK_PTR_FOR_FN (cfun) || (e->flags & EDGE_EH))
 	return false;
       /* If goto_locus of any of the edges differs, prevent removing
-	 the forwarder block when not optimizing.  */
-      else if (!optimize
+	 the forwarder block when not optimizing CFG.  */
+      else if (!optimize_cfg
 	       && (LOCATION_LOCUS (e->goto_locus) != UNKNOWN_LOCATION
 		   || LOCATION_LOCUS (locus) != UNKNOWN_LOCATION)
 	       && e->goto_locus != locus)
@@ -396,7 +397,7 @@ tree_forwarder_block_p (basic_block bb, bool phi_wanted)
 	case GIMPLE_LABEL:
 	  if (DECL_NONLOCAL (gimple_label_label (as_a <glabel *> (stmt))))
 	    return false;
-	  if (!optimize
+	  if (!optimize_cfg
 	      && (gimple_has_location (stmt)
 		  || LOCATION_LOCUS (locus) != UNKNOWN_LOCATION)
 	      && gimple_location (stmt) != locus)
@@ -767,9 +768,43 @@ want_merge_blocks_p (basic_block bb1, basic_block bb2)
 static bool
 cleanup_tree_cfg_bb (basic_block bb)
 {
-  if (tree_forwarder_block_p (bb, false)
-      && remove_forwarder_block (bb))
-    return true;
+  if (tree_forwarder_block_p (bb, false))
+    {
+      /* If we are preserving the CFG and we have a diamond made
+	 up of a pair of forwarder blocks;
+
+	     BB 1
+	    /    \
+	  BB 2   BB 3   <-- forwarder blocks
+	    \    /
+	     BB 4
+
+	 and one of them falls through to the common destination,
+	 then remove the other first if possible.  It might have
+	 been added during critial edge splitting and removing it
+	 exactly undoes the splitting in this case.  */
+      if (flag_preserve_control_flow
+	  && single_succ (bb) == bb->next_bb
+	  && single_pred_p (bb)
+	  && EDGE_COUNT (single_pred (bb)->succs) == 2)
+	{
+	  basic_block other_bb = EDGE_SUCC (single_pred (bb), 0)->dest;
+	  if (other_bb == bb)
+	    other_bb = EDGE_SUCC (single_pred (bb), 1)->dest;
+
+	  if (tree_forwarder_block_p (other_bb, false)
+	      && single_succ (other_bb) == bb->next_bb
+	      && single_pred_p (other_bb)
+	      && remove_forwarder_block (other_bb))
+	    {
+	      bitmap_set_bit (cfgcleanup_altered_bbs, bb->index);
+	      return true;
+	    }
+	}
+
+      if (remove_forwarder_block (bb))
+	return true;
+    }
 
   /* If there is a merge opportunity with the predecessor
      do nothing now but wait until we process the predecessor.

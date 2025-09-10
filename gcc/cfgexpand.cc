@@ -73,6 +73,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "tree-ssa-address.h"
 #include "output.h"
 #include "builtins.h"
+#include "flags.h"
 #include "opts.h"
 #include "rtl-iter.h"
 
@@ -2860,10 +2861,13 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
   rtx_insn *last2, *last;
   enum tree_code code;
   tree op0, op1;
+  location_t loc;
 
   code = gimple_cond_code (stmt);
   op0 = gimple_cond_lhs (stmt);
   op1 = gimple_cond_rhs (stmt);
+  loc = gimple_location (stmt);
+
   /* We're sometimes presented with such code:
        D.123_1 = x < y;
        if (D.123_1 != 0)
@@ -2934,7 +2938,7 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
   last2 = last = get_last_insn ();
 
   extract_true_false_edges_from_block (bb, &true_edge, &false_edge);
-  set_curr_insn_location (gimple_location (stmt));
+  set_curr_insn_location (loc);
 
   /* These flags have no purpose in RTL land.  */
   true_edge->flags &= ~EDGE_TRUE_VALUE;
@@ -2945,7 +2949,7 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
   if (false_edge->dest == bb->next_bb)
     {
       jumpif_1 (code, op0, op1, label_rtx_for_bb (true_edge->dest),
-		true_edge->probability);
+		true_edge->probability, loc);
       maybe_dump_rtl_for_gimple_stmt (stmt, last);
       if (true_edge->goto_locus != UNKNOWN_LOCATION)
 	set_curr_insn_location (true_edge->goto_locus);
@@ -2956,7 +2960,7 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
   if (true_edge->dest == bb->next_bb)
     {
       jumpifnot_1 (code, op0, op1, label_rtx_for_bb (false_edge->dest),
-		   false_edge->probability);
+		   false_edge->probability, loc);
       maybe_dump_rtl_for_gimple_stmt (stmt, last);
       if (false_edge->goto_locus != UNKNOWN_LOCATION)
 	set_curr_insn_location (false_edge->goto_locus);
@@ -2966,7 +2970,7 @@ expand_gimple_cond (basic_block bb, gcond *stmt)
     }
 
   jumpif_1 (code, op0, op1, label_rtx_for_bb (true_edge->dest),
-	    true_edge->probability);
+	    true_edge->probability, loc);
   last = get_last_insn ();
   if (false_edge->goto_locus != UNKNOWN_LOCATION)
     set_curr_insn_location (false_edge->goto_locus);
@@ -7394,7 +7398,13 @@ pass_expand::execute (function *fun)
      ???  We cannot remove trivially dead insns here as for example
      the DRAP reg on i?86 is not magically live at this point.
      gcc.c-torture/execute/ipa-sra-2.c execution, -Os -m32 fails otherwise.  */
-  cleanup_cfg (CLEANUP_NO_INSN_DEL);
+  if (optimize_cfg)
+    cleanup_cfg (CLEANUP_NO_INSN_DEL);
+  else
+    {
+      delete_unreachable_blocks ();
+      compact_blocks ();
+    }
 
   checking_verify_flow_info ();
 
