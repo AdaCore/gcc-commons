@@ -648,12 +648,19 @@ check_call (funct_state local, gcall *call, bool ipa)
     local->can_free = true;
 
   /* When not in IPA mode, we can still handle self recursion.  */
-  if (!ipa && callee_t
+  if (!ipa
+      && callee_t
       && recursive_call_p (current_function_decl, callee_t))
     {
       if (dump_file)
-        fprintf (dump_file, "    Recursive call can loop.\n");
+	fprintf (dump_file, "    recursive call can loop\n");
       local->looping = true;
+      if (possibly_throws_externally && flag_stack_check)
+	{
+	  if (dump_file)
+	    fprintf (dump_file, "    recursive call can throw\n");
+	  local->can_throw = true;
+	}
     }
   /* Either callee is unknown or we are doing local analysis.
      Look to see if there are any bits available for the callee (such as by
@@ -771,8 +778,7 @@ check_stmt (gimple_stmt_iterator *gsip, funct_state local, bool ipa)
       print_gimple_stmt (dump_file, stmt, 0);
     }
 
-  if (gimple_has_volatile_ops (stmt)
-      && !gimple_clobber_p (stmt))
+  if (gimple_has_volatile_ops (stmt) && !gimple_clobber_p (stmt))
     {
       local->pure_const_state = IPA_NEITHER;
       if (dump_file)
@@ -781,11 +787,10 @@ check_stmt (gimple_stmt_iterator *gsip, funct_state local, bool ipa)
 
   /* Look for loads and stores.  */
   walk_stmt_load_store_ops (stmt, local,
-			    ipa ? check_ipa_load : check_load,
-			    ipa ? check_ipa_store :  check_store);
+			    ipa ? check_ipa_load  : check_load,
+			    ipa ? check_ipa_store : check_store);
 
-  if (gimple_code (stmt) != GIMPLE_CALL
-      && stmt_could_throw_p (cfun, stmt))
+  if (gimple_code (stmt) != GIMPLE_CALL && stmt_could_throw_p (cfun, stmt))
     {
       if (cfun->can_throw_non_call_exceptions)
 	{
@@ -1923,12 +1928,17 @@ propagate_nothrow (void)
 		     When callee is compiled with non-call exceptions we also
 		     must check that the declaration is bound to current
 		     body as other semantically equivalent body may still
-		     throw.  */
+		     throw.
+		     Moreover, if the call is recursive, we must consider that
+		     the function may throw a stack overflow exception.  */
 		  if (avail <= AVAIL_INTERPOSABLE
 		      || (!TREE_NOTHROW (y->decl)
 			  && (funct_state_summaries->get_create (y)->can_throw
 			      || (opt_for_fn (y->decl, flag_non_call_exceptions)
-				  && !e->callee->binds_to_current_def_p (w)))))
+				  && !e->callee->binds_to_current_def_p (w))
+			      || (y == w
+				  && opt_for_fn (y->decl, flag_exceptions)
+				  && flag_stack_check))))
 		    can_throw = true;
 		}
 	      for (ie = w->indirect_calls; ie && !can_throw;
@@ -2310,7 +2320,7 @@ make_pass_warn_function_noreturn (gcc::context *ctxt)
   return new pass_warn_function_noreturn (ctxt);
 }
 
-/* Simple local pass for pure const discovery reusing the analysis from
+/* Simple local pass for nothrow discovery reusing the analysis from
    ipa_pure_const.   This pass is effective when executed together with
    other optimization passes in early optimization pass queue.  */
 
@@ -2374,8 +2384,9 @@ pass_nothrow::execute (function *)
 	    if (is_gimple_call (gsi_stmt (gsi)))
 	      {
 		tree callee_t = gimple_call_fndecl (gsi_stmt (gsi));
-		if (callee_t && recursive_call_p (current_function_decl,
-						  callee_t))
+		if (callee_t
+		    && recursive_call_p (current_function_decl, callee_t)
+		    && !flag_stack_check)
 		  continue;
 	      }
 
