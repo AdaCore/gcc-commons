@@ -1053,6 +1053,17 @@ sem_function::merge (sem_item *alias_item)
       return false;
     }
 
+  if ((DECL_STATIC_CHAIN (original->decl)
+       || DECL_STATIC_CHAIN (alias->decl))
+      && decl_function_context (original->decl)
+	 != decl_function_context (alias->decl))
+    {
+      if (dump_enabled_p ())
+	dump_printf (MSG_MISSED_OPTIMIZATION,
+		     "Not unifying; static chain mismatch.\n");
+      return false;
+    }
+
   if (DECL_NO_INLINE_WARNING_P (original->decl)
       != DECL_NO_INLINE_WARNING_P (alias->decl))
     {
