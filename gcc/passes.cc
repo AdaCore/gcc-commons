@@ -2076,7 +2076,11 @@ execute_function_todo (function *fn, void *data)
     compute_may_aliases ();
 
   if (optimize && (flags & TODO_update_address_taken))
-    execute_update_addresses_taken ();
+    {
+     bool ret = execute_update_addresses_taken ();
+     if (ret && flag_tree_pta)
+       compute_may_aliases ();
+    }
 
   if (flags & TODO_remove_unused_locals)
     remove_unused_locals ();

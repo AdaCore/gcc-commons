@@ -79,7 +79,7 @@ ssa_name_set_maybe_undef (tree var, bool value = true)
 }
 
 
-extern void execute_update_addresses_taken (void);
+extern bool execute_update_addresses_taken (void);
 
 /* Given an edge_var_map V, return the PHI arg definition.  */
 

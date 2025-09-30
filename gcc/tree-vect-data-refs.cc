@@ -4967,6 +4967,21 @@ vect_analyze_data_refs (vec_info *vinfo, poly_uint64 *min_vf, bool *fatal)
 					 stmt_info->stmt);
 	}
 
+      /* We cannot do BB vectorization in non-local frame structures since the
+	 structures may be broken up later.  */
+      if (base
+	  && VAR_P (base)
+	  && DECL_NONLOCAL_FRAME (base)
+	  && is_a <bb_vec_info> (vinfo))
+	{
+	  if (dump_enabled_p ())
+	    dump_printf_loc (MSG_MISSED_OPTIMIZATION, vect_location,
+			     "not vectorized: non-local frame base object"
+			     " for stmt: %G", stmt_info->stmt);
+	  STMT_VINFO_VECTORIZABLE (stmt_info) = false;
+	  continue;
+	}
+
       if (is_a <loop_vec_info> (vinfo)
 	  && DR_STEP (dr)
 	  && TREE_CODE (DR_STEP (dr)) != INTEGER_CST)

@@ -2474,8 +2474,19 @@ ipa_compute_jump_functions_for_edge (struct ipa_func_body_info *fbi,
 	  gcc_assert (!vr.undefined_p ());
 	  unsigned HOST_WIDE_INT bitpos;
 	  unsigned align = BITS_PER_UNIT;
+	  tree base;
 
-	  if (!vr.singleton_p ())
+	  /* We cannot rely on alignment information for objects in non-local
+	     frame structures since the structures may be broken up later.  */
+	  if (TREE_CODE (arg) == ADDR_EXPR
+	      && (base = get_base_address (TREE_OPERAND (arg, 0)))
+	      && VAR_P (base)
+	      && DECL_NONLOCAL_FRAME (base))
+	    {
+	      align = BITS_PER_UNIT;
+	      bitpos = 0;
+	    }
+	  else if (!vr.singleton_p ())
 	    get_pointer_alignment_1 (arg, &align, &bitpos);
 
 	  if (align > BITS_PER_UNIT

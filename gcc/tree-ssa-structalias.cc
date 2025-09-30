@@ -8414,6 +8414,20 @@ ipa_pta_execute (void)
   varpool_node *var;
   unsigned int from = 0;
 
+  /* Prepare every function body before entering IPA mode.  */
+  FOR_EACH_DEFINED_FUNCTION (node)
+    {
+      /* Nodes without a body in this partition are not interesting.
+	 Especially do not visit clones at this point for now - we
+	 get duplicate decls there for inline clones at least.  */
+      if (!node->has_gimple_body_p ()
+	  || node->in_other_partition
+	  || node->inlined_to)
+	continue;
+
+      node->get_body ();
+    }
+
   in_ipa_mode = 1;
 
   init_alias_vars ();
@@ -8443,9 +8457,6 @@ ipa_pta_execute (void)
 	  || node->in_other_partition
 	  || node->inlined_to)
 	continue;
-      node->get_body ();
-
-      gcc_assert (!node->clone_of);
 
       /* For externally visible or attribute used annotated functions use
 	 local constraints for their arguments.
