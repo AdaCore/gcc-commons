@@ -1321,6 +1321,11 @@ c_common_post_options (const char **pfilename)
       flag_generate_lto = 0;
     }
 
+  /* If dumping SCOs, make sure the lexer preserves sane column numbers with
+     line directives for token system-ness.  */
+  if (flag_dump_scos)
+    cpp_opts->preserve_system_token_columnno = true;
+
   return flag_preprocess_only;
 }
 

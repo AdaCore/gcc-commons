@@ -678,6 +678,10 @@ struct cpp_options
   /* True enables canonicalization of system header file paths. */
   bool canonical_system_headers;
 
+  /* True preserves column number after internal line directives that only
+     change the next tokens system-ness.  */
+  bool preserve_system_token_columnno;
+
   /* The maximum depth of the nested #include.  */
   unsigned int max_include_depth;
 

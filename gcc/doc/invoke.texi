@@ -194,6 +194,7 @@ in the following sections.
 -pass-exit-codes  -pipe  -specs=@var{file}  -wrapper
 @@@var{file}  -ffile-prefix-map=@var{old}=@var{new}  -fcanon-prefix-map
 -fplugin=@var{file}  -fplugin-arg-@var{name}=@var{arg}
+-fdump-scos
 -fdump-ada-spec@r{[}-slim@r{]}  -fada-spec-parent=@var{unit}  -fdump-go-spec=@var{file}}
 
 @item C Language Options
@@ -2315,6 +2316,11 @@ Plugins API.
 @item -fplugin-arg-@var{name}-@var{key}=@var{value}
 Define an argument called @var{key} with a value of @var{value}
 for the plugin called @var{name}.
+
+@opindex fdump-scos
+@item -fdump-scos
+Dump Source Coverage Obligation information to a separate file. The name
+of that file is formed by appending @samp{.gli} to the source file name.
 
 @opindex fdump-ada-spec
 @item -fdump-ada-spec@r{[}-slim@r{]}

@@ -1526,6 +1526,18 @@ void diagnose_options (gcc_options *opts, gcc_options *opts_set,
       opts->x_flag_reorder_blocks = 1;
     }
 
+  /* Disable variable-location-view with -fdump-scos, as it can confuse
+     the multi-sloc insn machinery used to handle inlining.  */
+
+  if (opts->x_flag_dump_scos == 1)
+    {
+      if (opts_set->x_debug_variable_location_views)
+	inform (input_location,
+		"%<-gvariable-location-views%> is not supported with "
+		"%<-fdump-scos%>");
+      opts->x_debug_variable_location_views = 0;
+    }
+
   /* If user requested unwind info, then turn off the partitioning
      optimization.  */
 

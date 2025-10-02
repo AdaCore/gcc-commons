@@ -2676,6 +2676,10 @@ fprofile-reorder-functions
 Common Var(flag_profile_reorder_functions) Optimization
 Enable function reordering that improves code placement.
 
+fpreserve-decisions-generic
+Common Var(flag_preserve_decisions_generic) Init(0) Undocumented
+Preserve decisions in trees with respect to folding.
+
 fpatchable-function-entry=
 Common Var(flag_patchable_function_entry) Joined Optimization
 Insert NOP instructions at each function entry.

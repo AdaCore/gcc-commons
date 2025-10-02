@@ -958,6 +958,14 @@ LINEMAPS_ORDINARY_MAP_AT (const line_maps *set, line_map_uint_t index)
   return (line_map_ordinary *)LINEMAPS_MAP_AT (set, false, index);
 }
 
+/* Return the index of ORD_MAP, which is an ordinary map in SET.  */
+
+inline unsigned int
+ORDINARY_MAP_INDEX (const line_map_ordinary *ord_map, const line_maps *set)
+{
+  return ord_map - LINEMAPS_ORDINARY_MAP_AT (set, 0);
+}
+
 /* Return the number of ordinary maps allocated in the line table
    SET.  */
 inline line_map_uint_t
