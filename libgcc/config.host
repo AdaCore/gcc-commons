@@ -1601,6 +1601,25 @@ i[34567]86-*-linux* | x86_64-*-linux* | \
 	;;
 esac
 
+# Thread cancellation code from a native system threads library (e.g.
+# libpthreads) might call into our unwinder. On 32-bit x86, SSE stack
+# (re)alignment requirements call for particular care.
+#
+# From the compiler STACK_REALIGN_DEFAULT, we (libgcc) would realign on
+# Windows and Solaris, but not Linux where alignment is properly maintained
+# in recent distros and systematically realigning would be overkill.
+#
+# Unfortunately, old Linux distros where some pthreads functions are written
+# in assembly do not always abide. The LIBGCC2_UNWIND_ATTRIBUTE only applies
+# to interface _Unwind functions and we need something covering the entire
+# unwinder.
+
+case ${host} in
+i[34567]86-*-linux*)
+        tmake_file="${tmake_file} i386/t-eh-no-sse"
+        ;;
+esac
+
 case ${host} in
 i[34567]86-*-elfiamcu | i[34567]86-*-rtems*)
 	# These use soft-fp for SFmode and DFmode, not just TFmode.
