@@ -3,9 +3,12 @@ LIB1ASMFUNCS = _aarch64_sync_cache_range
 
 T_CPPFLAGS=-DTARGET_ALIAS=\"$(target_alias)\"
 
-# Remove stdarg.h and stddef.h from USER_H. Those are provided by QNX.
+# Remove stddef.h from USER_H, QNX's sys/compiler_gnu.h conflicts with
+# it, and QNX provides its own compatible stddef.h.  Though QNX's
+# stdarg.h mostly works, using GCC's brings C23 support.
 USER_H = $(srcdir)/ginclude/float.h \
 	 $(srcdir)/ginclude/iso646.h \
+	 $(srcdir)/ginclude/stdarg.h \
 	 $(srcdir)/ginclude/stdbool.h \
 	 $(srcdir)/ginclude/varargs.h \
 	 $(srcdir)/ginclude/stdfix.h \
