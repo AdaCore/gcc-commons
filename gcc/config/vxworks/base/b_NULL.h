@@ -19,10 +19,14 @@ a copy of the GCC Runtime Library Exception along with this program;
 see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 <http://www.gnu.org/licenses/>.  */
 
-/* This header wrapper addresses the issue that some versions of vxworks have
+/* This header wrapper addresses the issue that some versions of VxWorks have
    started defining NULL in a way that doesn't work with C++ < 11, so we override
-   it with GCC's own stddef's NULL.  */
+   it with GCC's own stddef's NULL.  Include the VxWorks version of this header
+   nevertheless, as it might do other things than defining NULL, and beware that
+   it usually defines NULL unconditionally without undefining it first, unlike
+   what stddef.h does.  */
 
+#undef NULL
 #include_next <base/b_NULL.h>
 #define __need_NULL
 #include <stddef.h>
