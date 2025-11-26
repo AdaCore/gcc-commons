@@ -103,6 +103,14 @@ call_ ## FUNC (void)					\
 # define USE_PT_GNU_EH_FRAME
 #endif
 
+#ifdef __QNXNTO__
+#include <sys/nto_version.h>    /* Get _NTO_VERSION */
+#if !defined(inhibit_libc) && defined(HAVE_LD_EH_FRAME_HDR) \
+    && _NTO_VERSION >= 660
+# define USE_PT_GNU_EH_FRAME
+#endif
+#endif
+
 #if defined(OBJECT_FORMAT_ELF) \
     && !defined(OBJECT_FORMAT_FLAT) \
     && defined(HAVE_LD_EH_FRAME_HDR) \
