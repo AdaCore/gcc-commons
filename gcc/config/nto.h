@@ -53,6 +53,7 @@ do {                                            \
         builtin_define ("__QNX__");             \
         builtin_define ("__QNXNTO__");          \
         builtin_define ("__ELF__");             \
+        builtin_define ("_QNX_SOURCE");         \
         builtin_assert ("system=posix");        \
         builtin_assert ("system=qnx");          \
         builtin_assert ("system=nto");          \
