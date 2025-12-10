@@ -22771,6 +22771,13 @@ fi
 done
 
 
+# Additional check for sem.h provided funtions
+ac_fn_c_check_func "$LINENO" "semctl" "ac_cv_func_semctl"
+if test "x$ac_cv_func_semctl" = xyes; then :
+
+fi
+
+
 for ac_header in linux/random.h
 do :
   ac_fn_c_check_header_compile "$LINENO" "linux/random.h" "ac_cv_header_linux_random_h" "#ifdef HAVE_LINUX_TYPES_H

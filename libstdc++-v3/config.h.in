@@ -448,6 +448,9 @@
 /* Define to 1 if you have the <sys/sem.h> header file. */
 #undef HAVE_SYS_SEM_H
 
+/* Define if semctl is available in <sys/sem.h>. */
+#undef HAVE_SYS_SEMCTL
+
 /* Define to 1 if you have the <sys/socket.h> header file. */
 #undef HAVE_SYS_SOCKET_H
 
