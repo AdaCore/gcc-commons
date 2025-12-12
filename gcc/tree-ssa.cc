@@ -2014,6 +2014,11 @@ split_nonlocal_frames_op (tree *tp, int *walk_subtrees, void *info)
       }
     else
       {
+	/* We cannot split groups of bits in non-local frame structures.  */
+	gcc_assert (!(TREE_CODE (*tp) == BIT_FIELD_REF
+		      && VAR_P (TREE_OPERAND (*tp, 0))
+		      && DECL_NONLOCAL_FRAME (TREE_OPERAND (*tp, 0))));
+
 	addrp = NULL;
 	tp = &TREE_OPERAND (*tp, 0);
       }
