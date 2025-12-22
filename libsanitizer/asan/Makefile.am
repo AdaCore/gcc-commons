@@ -29,6 +29,7 @@ asan_files = \
 	asan_interceptors.cpp \
 	asan_interceptors_memintrinsics.cpp \
 	asan_linux.cpp \
+	asan_qnx.cpp \
 	asan_mac.cpp \
 	asan_malloc_linux.cpp \
 	asan_malloc_mac.cpp \

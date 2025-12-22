@@ -268,6 +268,28 @@ static uptr kMidMemEnd = 0x4fffffffffULL;
 extern uptr kHighMemEnd, kMidMemBeg, kMidMemEnd;  // Initialized in __asan_init.
 #  endif
 
+#if SANITIZER_QNX
+// MAP_NORESERVE is not available in QNX. The shadow memory cannot be
+// reserved and thus will be allocated before any access.
+#define ASAN_DYNAMIC_SHADOW_ALLOCATION 1
+#else
+#define ASAN_DYNAMIC_SHADOW_ALLOCATION 0
+#endif
+
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+// An array recording whenever a chunk has been allocated.
+extern bool *shadow_chunk_allocated;
+extern uptr shadow_chunk_size;
+
+// Return the chunk offset corresponding to the shadow pointer (shm).
+#define SHADOW_MEM_TO_CHUNK(shm) \
+  ((((uptr)(shm)) - kLowShadowBeg) / shadow_chunk_size)
+
+#define SHADOW_MEM_IS_ALLOCATED(shm) \
+  (shadow_chunk_allocated[SHADOW_MEM_TO_CHUNK(shm)])
+
+#endif
+
 }  // namespace __asan
 
 #  if defined(__sparc__) && SANITIZER_WORDSIZE == 64
@@ -396,6 +418,10 @@ static inline bool AddressIsPoisoned(uptr a) {
   PROFILE_ASAN_MAPPING();
   const uptr kAccessSize = 1;
   u8 *shadow_address = (u8 *)MEM_TO_SHADOW(a);
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+  if (!SHADOW_MEM_IS_ALLOCATED(shadow_address))
+    return false;
+#endif
   s8 shadow_value = *shadow_address;
   if (shadow_value) {
     u8 last_accessed_byte =

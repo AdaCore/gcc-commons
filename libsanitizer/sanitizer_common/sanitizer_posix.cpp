@@ -121,7 +121,7 @@ void *MmapNoReserveOrDie(uptr size, const char *mem_type) {
 }
 
 static void *MmapFixedImpl(uptr fixed_addr, uptr size, bool tolerate_enomem,
-                           const char *name) {
+			     const char *name) {
   size = RoundUpTo(size, GetPageSizeCached());
   fixed_addr = RoundDownTo(fixed_addr, GetPageSizeCached());
   uptr p = MmapNamed((void *)fixed_addr, size, PROT_READ | PROT_WRITE,

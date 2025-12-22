@@ -34,6 +34,7 @@
 
 namespace __asan {
 
+
 void AsanOnDeadlySignal(int signo, void *siginfo, void *context) {
   StartReportDeadlySignal();
   SignalContext sig(siginfo, context);
