@@ -29,5 +29,5 @@ void foo()
   return;
 }
 
-/* Includes 1 for the call instruction and 1 for a nop.  */
-/* { dg-final { scan-rtl-dump-times "const_int 0" 10 "expand" } } */
+/* Includes 1 for the call instruction.  */
+/* { dg-final { scan-rtl-dump-times "const_int 0" 9 "expand" } } */
