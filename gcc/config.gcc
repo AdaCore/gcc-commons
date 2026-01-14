@@ -665,7 +665,7 @@ x86_64-*-*)
         # Pick a default with_abi and with_multilib_list for m32
         # restricted toolchains
         case ${target} in
-        *m32)
+        *abi32)
 		case ${with_abi} in
 		"" | 32 | m32)
 			with_abi=m32
@@ -675,11 +675,10 @@ x86_64-*-*)
 			exit 1
 	       esac
 	       case ${with_multilib_list} in
-	       default | m32)
-			with_multilib_list=m32
+	       default | *m32*)
 			;;
 	       *)
-			echo "Invalid multilib list for m32 target"
+			echo "Invalid multilib list for abi32 target"
 			exit 1
 	       esac
 	       ;;
@@ -700,6 +699,7 @@ x86_64-*-*)
 		tm_file="i386/biarchx32.h ${tm_file}"
 		;;
 	32 | m32)
+		tm_defines="${tm_defines} TARGET_BI_ARCH=1"
 		;;
 	*)
 		echo "Unknown ABI used in --with-abi=$with_abi"
