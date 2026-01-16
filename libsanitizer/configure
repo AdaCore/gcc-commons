@@ -16897,25 +16897,31 @@ BACKTRACE_SUPPORTS_THREADS=0
 
 
 # Check for dl_iterate_phdr.
-for ac_header in link.h
+for ac_header in link.h sys/link.h
 do :
-  ac_fn_c_check_header_mongrel "$LINENO" "link.h" "ac_cv_header_link_h" "$ac_includes_default"
-if test "x$ac_cv_header_link_h" = xyes; then :
+  as_ac_Header=`$as_echo "ac_cv_header_$ac_header" | $as_tr_sh`
+ac_fn_c_check_header_mongrel "$LINENO" "$ac_header" "$as_ac_Header" "$ac_includes_default"
+if eval test \"x\$"$as_ac_Header"\" = x"yes"; then :
   cat >>confdefs.h <<_ACEOF
-#define HAVE_LINK_H 1
+#define `$as_echo "HAVE_$ac_header" | $as_tr_cpp` 1
 _ACEOF
 
 fi
 
 done
 
-if test "$ac_cv_header_link_h" = "no"; then
+if test "$ac_cv_header_link_h" = "no" -a "$ac_cv_header_sys_link_h" = "no"; then
   have_dl_iterate_phdr=no
 else
-  # When built as a GCC target library, we can't do a link test.
-  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+  if test -n "${with_target_subdir}"; then
+    link_h=link.h
+    if test "$ac_cv_header_link_h" = "no"; then
+       link_h=sys/link.h
+    fi
+    # When built as a GCC target library, we can't do a link test.
+    cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
-#include <link.h>
+#include <$link_h>
 
 _ACEOF
 if (eval "$ac_cpp conftest.$ac_ext") 2>&5 |
@@ -16926,10 +16932,65 @@ else
 fi
 rm -f conftest*
 
+  else
+    ac_fn_c_check_func "$LINENO" "dl_iterate_phdr" "ac_cv_func_dl_iterate_phdr"
+if test "x$ac_cv_func_dl_iterate_phdr" = xyes; then :
+  have_dl_iterate_phdr=yes
+else
+  have_dl_iterate_phdr=no
+fi
+
+  fi
 fi
 if test "$have_dl_iterate_phdr" = "yes"; then
 
 $as_echo "#define HAVE_DL_ITERATE_PHDR 1" >>confdefs.h
+
+fi
+
+
+# Check if dl_iterate_phdr callback requires const struct dl_phdr_info *.
+{ $as_echo "$as_me:${as_lineno-$LINENO}: checking whether dl_iterate_phdr callback requires const" >&5
+$as_echo_n "checking whether dl_iterate_phdr callback requires const... " >&6; }
+if ${libsanitizer_cv_const_dl_phdr_info+:} false; then :
+  $as_echo_n "(cached) " >&6
+else
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+        #if defined(__QNXNTO__)
+        #include <sys/link.h>
+        #else
+        #include <link.h>
+        #endif
+
+        static int callback(const struct dl_phdr_info *info, size_t size, void *data) {
+          return 0;
+        }
+
+int
+main ()
+{
+dl_iterate_phdr(callback, (void *)0);
+  ;
+  return 0;
+}
+
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"; then :
+  libsanitizer_cv_const_dl_phdr_info=yes
+else
+  libsanitizer_cv_const_dl_phdr_info=no
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
+
+
+fi
+{ $as_echo "$as_me:${as_lineno-$LINENO}: result: $libsanitizer_cv_const_dl_phdr_info" >&5
+$as_echo "$libsanitizer_cv_const_dl_phdr_info" >&6; }
+if test "$libsanitizer_cv_const_dl_phdr_info" = yes; then
+
+$as_echo "#define HAVE_CONST_DL_PHDR_INFO 1" >>confdefs.h
 
 fi
 

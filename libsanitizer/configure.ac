@@ -304,16 +304,53 @@ BACKTRACE_SUPPORTS_THREADS=0
 AC_SUBST(BACKTRACE_SUPPORTS_THREADS)
 
 # Check for dl_iterate_phdr.
-AC_CHECK_HEADERS(link.h)
-if test "$ac_cv_header_link_h" = "no"; then
+AC_CHECK_HEADERS(link.h sys/link.h)
+if test "$ac_cv_header_link_h" = "no" -a "$ac_cv_header_sys_link_h" = "no"; then
   have_dl_iterate_phdr=no
 else
-  # When built as a GCC target library, we can't do a link test.
-  AC_EGREP_HEADER([dl_iterate_phdr], [link.h], [have_dl_iterate_phdr=yes],
+  if test -n "${with_target_subdir}"; then
+    link_h=link.h
+    if test "$ac_cv_header_link_h" = "no"; then
+       link_h=sys/link.h
+    fi
+    # When built as a GCC target library, we can't do a link test.
+    AC_EGREP_HEADER([dl_iterate_phdr], [$link_h], [have_dl_iterate_phdr=yes],
+		    [have_dl_iterate_phdr=no])
+  else
+    AC_CHECK_FUNC([dl_iterate_phdr], [have_dl_iterate_phdr=yes],
 		  [have_dl_iterate_phdr=no])
+  fi
 fi
 if test "$have_dl_iterate_phdr" = "yes"; then
   AC_DEFINE(HAVE_DL_ITERATE_PHDR, 1, [Define if dl_iterate_phdr is available.])
+fi
+
+
+# Check if dl_iterate_phdr callback requires const struct dl_phdr_info *.
+AC_CACHE_CHECK([whether dl_iterate_phdr callback requires const],
+  [libsanitizer_cv_const_dl_phdr_info],
+  [AC_COMPILE_IFELSE(
+    [AC_LANG_PROGRAM(
+      [[
+        #if defined(__QNXNTO__)
+        #include <sys/link.h>
+        #else
+        #include <link.h>
+        #endif
+
+        static int callback(const struct dl_phdr_info *info, size_t size, void *data) {
+          return 0;
+        }
+      ]],
+      [[dl_iterate_phdr(callback, (void *)0);]])
+    ],
+    [libsanitizer_cv_const_dl_phdr_info=yes],
+    [libsanitizer_cv_const_dl_phdr_info=no])
+  ]
+)
+if test "$libsanitizer_cv_const_dl_phdr_info" = yes; then
+  AC_DEFINE(HAVE_CONST_DL_PHDR_INFO, 1,
+    [Define if dl_iterate_phdr callback requires const struct dl_phdr_info *.])
 fi
 
 # Check for the fcntl function.
