@@ -58,6 +58,9 @@
 /* Define to 1 if you have the <complex.h> header file. */
 #undef HAVE_COMPLEX_H
 
+/* Define if dl_iterate_phdr callback requires const struct dl_phdr_info *. */
+#undef HAVE_CONST_DL_PHDR_INFO
+
 /* Define to 1 if you have the `cosf' function. */
 #undef HAVE_COSF
 
@@ -429,6 +432,9 @@
 
 /* Define to 1 if you have the <sys/isa_defs.h> header file. */
 #undef HAVE_SYS_ISA_DEFS_H
+
+/* Define to 1 if you have the <sys/link.h> header file. */
+#undef HAVE_SYS_LINK_H
 
 /* Define to 1 if you have the <sys/machine.h> header file. */
 #undef HAVE_SYS_MACHINE_H
