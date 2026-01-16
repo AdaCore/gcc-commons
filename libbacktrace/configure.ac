@@ -375,6 +375,29 @@ if test "$have_dl_iterate_phdr" = "yes"; then
   AC_DEFINE(HAVE_DL_ITERATE_PHDR, 1, [Define if dl_iterate_phdr is available.])
 fi
 
+# Check if dl_iterate_phdr callback requires const struct dl_phdr_info *.
+AC_CACHE_CHECK([whether dl_iterate_phdr callback requires const],
+  [libbacktrace_cv_const_dl_phdr_info],
+  [AC_COMPILE_IFELSE(
+    [AC_LANG_PROGRAM(
+      [[
+        #if defined(__QNXNTO__)
+        #include <sys/link.h>
+        #else
+        #include <link.h>
+        #endif
+
+        static int callback(const struct dl_phdr_info *info, size_t size, void *data) {
+          return 0;
+        }
+      ]],
+      [[dl_iterate_phdr(callback, (void *)0);]])
+    ],
+    [libbacktrace_cv_const_dl_phdr_info=yes],
+    [libbacktrace_cv_const_dl_phdr_info=no])
+  ]
+)
+
 # Check for header file for Mach-O image functions.
 AC_CHECK_HEADERS(mach-o/dyld.h)
 
