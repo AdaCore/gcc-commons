@@ -204,6 +204,11 @@ void SetCurrentThread(AsanThread *t);
 u32 GetCurrentTidOrInvalid();
 AsanThread *FindThreadByStackAddress(uptr addr);
 
+#if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+void asanEnterPthreadSetSpecific();
+void asanExitPthreadSetSpecific();
+#endif
+
 // Used to handle fork().
 void EnsureMainThreadIDIsCorrect();
 } // namespace __asan

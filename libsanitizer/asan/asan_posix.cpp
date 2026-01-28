@@ -124,7 +124,9 @@ void AsanTSDInit(void (*destructor)(void *tsd)) {
 
 void *AsanTSDGet() {
   CHECK(tsd_key_inited);
-  return pthread_getspecific(tsd_key);
+  // The behavior of pthread_getspecific is ill defined if we're
+  // in the middle of pthread_setspecific.
+  return (in_pthread_setspecific ? nullptr : pthread_getspecific(tsd_key));
 }
 
 void AsanTSDSet(void *tsd) {

@@ -333,6 +333,15 @@ INTERCEPTOR(int, pthread_timedjoin_np, void *thread, void **ret,
 }
 #    endif
 
+#    if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+INTERCEPTOR(int, pthread_setspecific, void *key, void* value) {
+  asanEnterPthreadSetSpecific();
+  int res = REAL(pthread_setspecific) (key, value);
+  asanExitPthreadSetSpecific();
+  return res;
+}
+#    endif
+
 DEFINE_INTERNAL_PTHREAD_FUNCTIONS
 #endif  // ASAN_INTERCEPT_PTHREAD_CREATE
 
@@ -873,6 +882,10 @@ void InitializeAsanInterceptors() {
   ASAN_INTERCEPT_FUNC(pthread_detach);
   ASAN_INTERCEPT_FUNC(pthread_exit);
 #  endif
+
+#if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+  ASAN_INTERCEPT_FUNC(pthread_setspecific);
+#endif
 
 #  if ASAN_INTERCEPT_TIMEDJOIN
   ASAN_INTERCEPT_FUNC(pthread_timedjoin_np);
