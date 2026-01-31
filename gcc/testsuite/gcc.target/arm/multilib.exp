@@ -42,7 +42,9 @@ proc multilib_config {profile} {
 proc check_multi_dir { gcc_opts multi_dir } {
     global tool
 
-    set options [list "additional_flags=[concat "--print-multi-directory" $gcc_opts]"]
+    # Restore CPU, FPU and ABI defaults so that even if TOOL_OPTIONS
+    # set them, that won't affect our testing.
+    set options [list "additional_flags=[concat "--print-multi-directory -mcpu=unset -mfpu=auto -mfloat-abi=soft" $gcc_opts]"]
     set gcc_output [${tool}_target_compile "" "" "none" $options]
     if { [string match "$multi_dir\n" $gcc_output] } {
 	pass "multilibdir $gcc_opts $multi_dir"
