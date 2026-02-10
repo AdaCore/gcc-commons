@@ -30,5 +30,7 @@ int main ()
   if (c != 1)
     abort ();
   exiting = 1;
-  return 1;
+  /* Our embedded runtimes call _exit instead of exit when main
+     returns, and that bypasses atexit-registered dtors.  */
+  __builtin_exit(1);
 }
