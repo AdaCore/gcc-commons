@@ -13,6 +13,9 @@
 /* The definition of PTHREAD_MUTEX_INITIALIZER is missing an initializer for
    mutexAttr.mutexAttrType in kernel mode for various VxWorks versions.  */
 /* { dg-xfail-if "missing initializer" { vxworks_kernel } } */
+/* QNX headers use 'inline' under __EXT_QNX, which _QNX_SOURCE=1 (predefined) always enables;
+   undefine _QNX_SOURCE to suppress __EXT_QNX and keep strict C89 mode.  */
+/* { dg-options "-Wextra -Wall -ansi -U_QNX_SOURCE" { target { *-*-nto-qnx* } } } */
 
 #include "pthread-init-common.h"
 
