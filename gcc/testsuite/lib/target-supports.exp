@@ -10389,6 +10389,16 @@ proc check_effective_target_libc_has_complex_functions {} {
     }]
 }
 
+# Return true if target's libc defines complex I as a constant that
+# can be used in an initializer.
+
+proc check_effective_target_libc_I_init {} {
+    return [check_no_compiler_messages libc_I_init object {
+	#include <complex.h>
+	const _Complex float i = I;
+    }]
+}
+
 # Return 1 if
 #   (a) an error of a few ULP is expected in string to floating-point
 #       conversion functions; and
