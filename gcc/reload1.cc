@@ -726,8 +726,11 @@ preserve_location_for_nop (rtx_insn *insn)
   /* Preserve the location of user returns.  */
   rtx dest = SET_DEST (PATTERN (insn));
   if (REG_P (dest)
-      && REG_EXPR (dest) == DECL_RESULT (current_function_decl)
-      && known_eq (REG_OFFSET (dest), 0))
+      && REG_EXPR (dest)
+      && known_eq (REG_OFFSET (dest), 0)
+      && crtl->return_rtx
+      && REG_P (crtl->return_rtx)
+      && REGNO (dest) == REGNO (crtl->return_rtx))
     return true;
 
   return false;
