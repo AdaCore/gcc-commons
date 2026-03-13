@@ -3104,7 +3104,7 @@ proc check_p8vector_hw_available { } {
 		{
 		  vector long long v1 = {0x1, 0x2};
 		  vector long long v2;
-		  asm ("xxlorc %0,%1,%1" : "=wa" (v2) : "wa" (v1));
+		  asm volatile ("xxlorc %0,%1,%1" : "=wa" (v2) : "wa" (v1));
 		  return 0;
 		}
 	    } $options
@@ -3403,7 +3403,7 @@ proc check_vsx_hw_available { } {
 		{
 		  vector int v1 = {0, 0, 0, 0};
 		  vector int v2;
-		  asm ("xxlor %0,%1,%1" : "=wa" (v2) : "wa" (v1));
+		  asm volatile ("xxlor %0,%1,%1" : "=wa" (v2) : "wa" (v1));
 		  return 0;
 		}
 	    } $options
@@ -3434,7 +3434,7 @@ proc check_vmx_hw_available { } {
 		{
 		  vector int v1 = {0, 0, 0, 0};
 		  vector int v2;
-		  asm ("vor %0,%1,%1" : "=v" (v2) : "v" (v1));
+		  asm volatile ("vor %0,%1,%1" : "=v" (v2) : "v" (v1));
 		  return 0;
 		}
 	    } $options
