@@ -1,5 +1,6 @@
 /* { dg-do compile { target { powerpc*-*-* && lp64 } } } */
 /* { dg-options "-mcpu=601 -w -O2 -m64" } */
+/* { dg-require-effective-target dfp } */
 
 extern void bar (void);
 void
