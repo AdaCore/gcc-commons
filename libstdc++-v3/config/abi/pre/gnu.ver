@@ -2546,6 +2546,14 @@ GLIBCXX_3.4.34 {
     _ZNSt7__cxx1112basic_stringI[cw]St11char_traitsI[cw]ESaI[cw]EE12_M_constructILb[01]EEEvPK[cw][jmy];
 } GLIBCXX_3.4.33;
 
+#if defined (_WIN32) && !defined (__CYGWIN__)
+# GCC 16.1.0
+GLIBCXX_3.4.35 {
+    _ZSt19__get_once_callablev;
+    _ZSt15__get_once_callv;
+} GLIBCXX_3.4.34;
+#endif
+
 # Symbols in the support library (libsupc++) have their own tag.
 CXXABI_1.3 {
 
