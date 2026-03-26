@@ -915,6 +915,10 @@ fix_with_system (tFixDesc* p_fixd,
   else /* NOT an "internal" fix: */
     {
       size_t parg_size;
+      tSCC   z_subshell_start[] = "( ";
+      tSCC   z_subshell_end[] = " ) < ";
+      tCC**  ppArgs = p_fixd->patch_args;
+
 #if defined(__MSDOS__) && !defined(__DJGPP__)
       /* Don't use the "src > dstX; rm -f dst; mv -f dstX dst" trick:
          dst is a temporary file anyway, so we know there's no other
@@ -929,17 +933,16 @@ fix_with_system (tFixDesc* p_fixd,
          It causes the file to be dropped into a temporary file for
          'cat' to read (pipes do not work on DOS).  */
       tSCC   z_cmd_fmt[] = " '%s' | cat > '%s'";
+      argsize = sizeof( z_cmd_fmt ) + strlen( pz_temp_file )
+	+ strlen( pz_file_source );
 #else
       /* Don't use positional formatting arguments because some lame-o
          implementations cannot cope  :-(.  */
       tSCC   z_cmd_fmt[] = " %s > %sX ; rm -f %s; mv -f %sX %s";
+      argsize = sizeof( z_cmd_fmt ) + strlen( pz_temp_file ) * 4
+	+ strlen( pz_file_source );
 #endif
-      tSCC   z_subshell_start[] = "( ";
-      tSCC   z_subshell_end[] = " ) < ";
-      tCC**  ppArgs = p_fixd->patch_args;
 
-      argsize = sizeof( z_cmd_fmt ) + strlen( pz_temp_file )
-              + strlen( pz_file_source );
       parg_size = argsize;
       
       if (p_fixd->fd_flags & FD_SHELL_SCRIPT)
