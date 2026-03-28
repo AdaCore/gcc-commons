@@ -1,6 +1,7 @@
 /* { dg-do compile } */
 /* { dg-additional-options "-ffast-math" } */
 /* { dg-require-effective-target vect_double } */
+/* { dg-require-effective-target libc_I_init } */
 /* { dg-add-options arm_v8_3a_complex_neon } */
 
 #define TYPE double
