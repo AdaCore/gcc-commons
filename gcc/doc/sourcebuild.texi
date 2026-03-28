@@ -2357,6 +2357,9 @@ ARM target supporting @code{-mbranch-protection=standard}.
 @item arm_pacbti_hw
 Test system supports for executing non nop pacbti instructions.
 
+@item arm_slow_flash_data_ok
+ARM target supports @code{-mslow-flash-data}.
+
 @end table
 
 @subsubsection AArch64-specific attributes

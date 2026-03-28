@@ -1,6 +1,6 @@
 /* { dg-do compile } */
 /* { dg-require-effective-target arm_arch_v7em_hard_ok } */
-/* { dg-skip-if "-mslow-flash-data and -mword-relocations incompatible" { *-*-* } { "-mword-relocations" } } */
+/* { dg-require-effective-target arm_slow_flash_data_ok } */
 /* { dg-options "-O2 -mslow-flash-data" } */
 /* { dg-add-options arm_arch_v7em_hard } */
 

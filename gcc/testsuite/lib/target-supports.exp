@@ -5987,6 +5987,16 @@ proc check_effective_target_arm_fp16_hw { } {
     } "$et_arm_fp16_flags -mfp16-format=ieee"
 }
 
+# Return 1 if the target supports -mslow-flash-data, 0 otherwise.
+# This is expected to fail if -mword-relocations is enabled by default.
+
+proc check_effective_target_arm_slow_flash_data_ok { } {
+    return [check_no_compiler_messages arm_slow_flash_data_ok assembly {
+	int main() {}
+    } "-mslow-flash-data"]
+}
+
+
 # Creates a series of routines that return 1 if the given architecture
 # can be selected and a routine to give the flags to select that architecture
 # Note: Extra flags may be added to disable options from newer compilers
