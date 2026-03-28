@@ -1446,11 +1446,16 @@ proc check_effective_target_shared { } {
     # requires GOT references, and with a libc symbol that would
     # bring in significant parts of a static-only libc.  Absent a
     # shared libc, this would make -shared tests fail, so we don't
-    # want to enable the shared effective target then.
+    # want to enable the shared effective target then.  When
+    # compiling c++, also bring in symbols from libsupc++.
     return [check_no_compiler_messages shared executable {
 	#include <stdlib.h>
 	extern int foo (void); extern int bar;
 	char *baz (void) {
+	    #if __cplusplus
+	    extern char *p;
+	    delete p;
+	    #endif
 	    return foo () + (char*) malloc (bar);
 	}
     } "-shared -fpic $extra_flags"]
@@ -8292,6 +8297,17 @@ proc check_effective_target_vect_no_int_add { } {
       expr { [istarget alpha*-*-*] }}]
 }
 
+# Return 1 if the target plus current options does not support a vector
+# remainder instruction on "int", 0 otherwise.
+#
+# This won't change for different subtargets so cache the result.
+
+proc check_effective_target_vect_no_int_remainder { } {
+    # Alpha only supports vector add on V8QI and V4HI.
+    return [check_cached_effective_target_indexed vect_no_int_remainder {
+      expr { [istarget powerpc*-*-*] && ![check_p8vector_hw_available]}}]
+}
+
 # Return 1 if the target plus current options does not support vector
 # bitwise instructions, 0 otherwise.
 #
@@ -8485,7 +8501,8 @@ proc check_effective_target_ifn_copysign { } {
 	  && [is-effective-target sse])
 	 || ([istarget loongarch*-*-*]
 	     && [check_effective_target_hard_float])
-	 || [istarget powerpc*-*-*]
+	 || ([istarget powerpc*-*-*]
+	     && [check_effective_target_hard_float])
 	 || [istarget alpha*-*-*]
 	 || [istarget aarch64*-*-*]
 	 || [is-effective-target arm_neon]
@@ -8861,6 +8878,24 @@ proc check_effective_target_vect_no_align { } {
 	     || ([istarget powerpc*-*-*] && [check_p8vector_hw_available])
 	     || ([istarget mips*-*-*]
 		 && [et-is-effective-target mips_loongson_mmi]) }}]
+}
+
+# Return 1 if the target plus current options does not support a vector
+# alignment mechanism for stores, 0 otherwise.
+#
+# This won't change for different subtargets so cache the result.
+
+proc check_effective_target_vect_no_store_align { } {
+    return [check_cached_effective_target_indexed vect_no_store_align {
+	# power8 vectors support misalignment, which makes for some
+	# vectorization opportunities covered by vect_hw_misalign, but
+	# neither vsx (without misalign) nor vmx support any mechanism
+	# for realigning vector stores.
+	if { [istarget powerpc*-*-*] } {
+	    return 1
+	}
+	return [check_effective_target_vect_no_align]
+    }]
 }
 
 # Return 1 if the target supports a vector misalign access, 0 otherwise.
@@ -13397,6 +13432,16 @@ proc check_effective_target_struct_musttail { } {
 	struct foo { int a, b; };
 	extern __attribute__((__noipa__)) struct foo foo (void);
 	__attribute__((__noipa__)) struct foo bar (void) { [[gnu::musttail]] return foo(); }
+    } {-fdump-rtl-expand-all}] ;# The "SIBCALL" note requires a detailed dump.
+}
+
+# Return 1 if the target can perform musttail optimizations for
+# structures passed as arguments.  powerpc-elf for one can't.
+proc check_effective_target_struct_parm_musttail { } {
+    return [check_no_messages_and_pattern struct_parm_musttail ",SIBCALL" rtl-expand {
+	struct foo { int a, b; };
+	extern __attribute__((__noipa__)) int foo (struct foo bar);
+	__attribute__((__noipa__)) int bar (struct foo bar) { [[gnu::musttail]] return foo(bar); }
     } {-fdump-rtl-expand-all}] ;# The "SIBCALL" note requires a detailed dump.
 }
 
