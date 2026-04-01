@@ -4513,6 +4513,14 @@ force_expr_to_var_cost (tree expr, bool speed)
 
   cost += cost0;
   cost += cost1;
+
+  /* Bound the cost by a multiple of target_spill_cost.  The parts of
+     complicated computations often are either loop invariant or at
+     least can be shared between iv uses, so letting this grow without
+     limits would not give reasonable results for multi-dim arrays.  */
+  if (cost.cost > 7 * (int) target_spill_cost [speed])
+    cost.cost = 7 * target_spill_cost [speed];
+
   return cost;
 }
 
@@ -7560,6 +7568,58 @@ rewrite_use_address (struct ivopts_data *data,
   ok = get_computation_aff (data->current_loop, use->stmt, use, cand, &aff);
   gcc_assert (ok);
   unshare_aff_combination (&aff);
+
+  /* Try to build common patterns in addresses for later CSE.  */
+  if (aff.n > 1)
+    {
+      tree var = var_at_stmt (data->current_loop, cand, use->stmt);
+      aff_tree to_add;
+      unsigned i;
+      bool changed = false;
+
+      aff_combination_zero (&to_add, aff.type);
+
+      for (i = 0; i < aff.n; i++)
+	{
+	  tree elt = aff.elts[i].val;
+	  gimple *def;
+
+	  if (elt != var
+	      && TREE_CODE (elt) == SSA_NAME
+	      && (def = SSA_NAME_DEF_STMT (elt))
+	      && is_gimple_assign (def)
+	      && gimple_assign_lhs (def) == elt
+	      && gimple_assign_rhs_code (def) == PLUS_EXPR
+	      && !(TREE_CODE (gimple_assign_rhs1 (def)) == SSA_NAME
+		   && SSA_NAME_OCCURS_IN_ABNORMAL_PHI (gimple_assign_rhs1 (def)))
+	      && TREE_CODE (gimple_assign_rhs2 (def)) == INTEGER_CST)
+	    {
+	      aff_tree current, cst;
+
+	      tree_to_aff_combination (gimple_assign_rhs1 (def), aff.type,
+				       &current);
+	      aff_combination_const (&cst, aff.type,
+				     wi::to_widest (gimple_assign_rhs2 (def)));
+	      aff_combination_add (&current, &cst);
+
+	      /* Accumulate the new terms in TO_ADD so that we do not modify
+		 AFF while traversing it and include the term -coef * ELT to
+		 remove it from AFF.  */
+	      widest_int scale = aff.elts[i].coef;
+	      aff_combination_scale (&current, scale);
+	      aff_combination_add (&to_add, &current);
+
+	      aff_combination_zero (&current, aff.type);
+	      aff_combination_add_elt (&current, elt, -scale);
+	      aff_combination_add (&to_add, &current);
+
+	      changed = true;
+	    }
+	}
+
+	if (changed)
+	  aff_combination_add (&aff, &to_add);
+    }
 
   /* To avoid undefined overflow problems, all IV candidates use unsigned
      integer types.  The drawback is that this makes it impossible for
