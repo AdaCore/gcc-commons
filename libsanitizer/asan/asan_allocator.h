@@ -191,7 +191,9 @@ typedef DefaultSizeClassMap SizeClassMap;
 #  else     // SANITIZER_FUCHSIA
 
 #    if SANITIZER_APPLE
-const uptr kAllocatorSpace = 0x600000000000ULL;
+  const uptr kAllocatorSpace = 0x600000000000ULL;
+#    elif SANITIZER_QNX
+  const uptr kAllocatorSpace = 0x3000000000ULL;
 #    else   // SANITIZER_APPLE
 const uptr kAllocatorSpace = ~(uptr)0;
 #    endif  // SANITIZER_APPLE
@@ -209,7 +211,11 @@ typedef VeryDenseSizeClassMap SizeClassMap;
 #    elif defined(__sparc__)
 const uptr kAllocatorSize = 0x20000000000ULL;  // 2T.
 typedef DefaultSizeClassMap SizeClassMap;
+#    elif SANITIZER_QNX
+const uptr kAllocatorSize  = 0x2000000000ULL;  // 128G
+typedef DefaultSizeClassMap SizeClassMap;
 #    elif SANITIZER_WINDOWS
+const uptr kAllocatorSpace = ~(uptr)0;
 const uptr kAllocatorSize  =  0x8000000000ULL;  // 500G
 typedef DefaultSizeClassMap SizeClassMap;
 #    elif SANITIZER_APPLE

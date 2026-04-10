@@ -5036,6 +5036,52 @@ fi
 
 
 
+# Check if dl_iterate_phdr callback requires const struct dl_phdr_info *.
+# This is used for exception handling frame discovery in unwind-dw2-fde-dip.c.
+# See related comment in that file for more details.
+{ $as_echo "$as_me:${as_lineno-$LINENO}: checking whether dl_iterate_phdr callback requires const" >&5
+$as_echo_n "checking whether dl_iterate_phdr callback requires const... " >&6; }
+if ${libgcc_cv_const_dl_phdr_info+:} false; then :
+  $as_echo_n "(cached) " >&6
+else
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#if defined(__QNXNTO__)
+#include <sys/link.h>
+#else
+#include <link.h>
+#endif
+
+static int callback(const struct dl_phdr_info *info, size_t size, void *data) {
+  return 0;
+}
+
+int
+main ()
+{
+
+dl_iterate_phdr(callback, (void *)0);
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"; then :
+  libgcc_cv_const_dl_phdr_info=yes
+else
+  libgcc_cv_const_dl_phdr_info=no
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
+fi
+{ $as_echo "$as_me:${as_lineno-$LINENO}: result: $libgcc_cv_const_dl_phdr_info" >&5
+$as_echo "$libgcc_cv_const_dl_phdr_info" >&6; }
+if test "$libgcc_cv_const_dl_phdr_info" = yes; then
+
+$as_echo "#define HAVE_CONST_DL_PHDR_INFO 1" >>confdefs.h
+
+fi
+
 # Check whether --enable-tm-clone-registry was given.
 if test "${enable_tm_clone_registry+set}" = set; then :
   enableval=$enable_tm_clone_registry;

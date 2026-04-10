@@ -26,6 +26,17 @@
 
 namespace __asan {
 
+bool in_pthread_setspecific = false;
+#if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+void asanEnterPthreadSetSpecific() {
+    in_pthread_setspecific = true;
+}
+
+void asanExitPthreadSetSpecific() {
+    in_pthread_setspecific = false;
+}
+#endif
+
 // AsanThreadContext implementation.
 
 void AsanThreadContext::OnCreated(void *arg) {

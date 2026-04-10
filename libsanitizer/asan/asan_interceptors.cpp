@@ -230,7 +230,7 @@ static thread_return_t THREAD_CALLING_CONV asan_thread_start(void *arg) {
   t->ThreadStart(GetTid());
 
 #    if SANITIZER_FREEBSD || SANITIZER_LINUX || SANITIZER_NETBSD || \
-        SANITIZER_SOLARIS
+        SANITIZER_SOLARIS || SANITIZER_QNX
   __sanitizer_sigset_t sigset;
   t->GetStartData(sigset);
   SetSigProcMask(&sigset, nullptr);
@@ -258,7 +258,7 @@ INTERCEPTOR(int, pthread_create, void *thread, void *attr,
 
   __sanitizer_sigset_t sigset = {};
 #    if SANITIZER_FREEBSD || SANITIZER_LINUX || SANITIZER_NETBSD || \
-        SANITIZER_SOLARIS
+        SANITIZER_SOLARIS  || SANITIZER_QNX
   ScopedBlockSignals block(&sigset);
 #    endif
 
@@ -275,7 +275,11 @@ INTERCEPTOR(int, pthread_create, void *thread, void *attr,
 #    endif
     asanThreadArgRetval().Create(detached, {start_routine, arg}, [&]() -> uptr {
       result = REAL(pthread_create)(thread, attr, asan_thread_start, t);
+#if SANITIZER_QNX
+      return result ? 0 : (uptr)(*(int *)(thread));
+#else
       return result ? 0 : *(uptr *)(thread);
+#endif
     });
   }
   if (result != 0) {
@@ -330,6 +334,15 @@ INTERCEPTOR(int, pthread_timedjoin_np, void *thread, void **ret,
     return !result;
   });
   return result;
+}
+#    endif
+
+#    if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+INTERCEPTOR(int, pthread_setspecific, void *key, void* value) {
+  asanEnterPthreadSetSpecific();
+  int res = REAL(pthread_setspecific) (key, value);
+  asanExitPthreadSetSpecific();
+  return res;
 }
 #    endif
 
@@ -873,6 +886,10 @@ void InitializeAsanInterceptors() {
   ASAN_INTERCEPT_FUNC(pthread_detach);
   ASAN_INTERCEPT_FUNC(pthread_exit);
 #  endif
+
+#if ASAN_INTERCEPT_PTHREAD_SETSPECIFIC
+  ASAN_INTERCEPT_FUNC(pthread_setspecific);
+#endif
 
 #  if ASAN_INTERCEPT_TIMEDJOIN
   ASAN_INTERCEPT_FUNC(pthread_timedjoin_np);

@@ -13,7 +13,7 @@
 
 #include "sanitizer_common/sanitizer_platform.h"
 
-// asan_fuchsia.cpp has their own InitializeShadowMemory implementation.
+// Fuchsia and QNX have their own InitializeShadowMemory implementation.
 #if !SANITIZER_FUCHSIA
 
 #  include "asan_internal.h"
@@ -21,6 +21,22 @@
 
 namespace __asan {
 
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+bool *shadow_chunk_allocated;
+uptr shadow_chunk_size;
+
+void InitializeShadowMemory() {
+  if (Verbosity()) PrintAddressSpaceLayout();
+
+  // The goal is to keep both the shadow_chunk_allocated size and
+  // mmap allocations small enough to avoid performances impacts.
+  // 16 pages was arbitrarily choosen as it fits well with QNX systems.
+  shadow_chunk_size = 16 * GetPageSizeCached();
+  shadow_chunk_allocated = reinterpret_cast <bool*>
+    (MmapOrDie(SHADOW_MEM_TO_CHUNK(kHighShadowEnd) * sizeof(bool),
+	       "Shadow Mapping"));
+}
+#else
 static void ProtectGap(uptr addr, uptr size) {
   if (!flags()->protect_shadow_gap) {
     // The shadow gap is unprotected, so there is a chance that someone
@@ -119,6 +135,7 @@ void InitializeShadowMemory() {
     Die();
   }
 }
+#endif
 
 }  // namespace __asan
 

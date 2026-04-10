@@ -129,6 +129,12 @@ void InitializePlatformInterceptors();
 # define ASAN_INTERCEPT_PTHREAD_ATFORK 0
 #endif
 
+#if SANITIZER_QNX
+# define ASAN_INTERCEPT_PTHREAD_SETSPECIFIC 1
+#else
+# define ASAN_INTERCEPT_PTHREAD_SETSPECIFIC 0
+#endif
+
 DECLARE_REAL(int, memcmp, const void *a1, const void *a2, SIZE_T size)
 DECLARE_REAL(char*, strchr, const char *str, int c)
 DECLARE_REAL(SIZE_T, strlen, const char *s)

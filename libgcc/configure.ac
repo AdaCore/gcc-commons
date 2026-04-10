@@ -301,6 +301,32 @@ fi
 ])
 AC_SUBST([force_explicit_eh_registry])
 
+# Check if dl_iterate_phdr callback requires const struct dl_phdr_info *.
+# This is used for exception handling frame discovery in unwind-dw2-fde-dip.c.
+# See related comment in that file for more details.
+AC_CACHE_CHECK([whether dl_iterate_phdr callback requires const],
+  [libgcc_cv_const_dl_phdr_info],
+  [AC_COMPILE_IFELSE(
+    [AC_LANG_PROGRAM([[
+#if defined(__QNXNTO__)
+#include <sys/link.h>
+#else
+#include <link.h>
+#endif
+
+static int callback(const struct dl_phdr_info *info, size_t size, void *data) {
+  return 0;
+}
+    ]], [[
+dl_iterate_phdr(callback, (void *)0);
+    ]])],
+    [libgcc_cv_const_dl_phdr_info=yes],
+    [libgcc_cv_const_dl_phdr_info=no])])
+if test "$libgcc_cv_const_dl_phdr_info" = yes; then
+  AC_DEFINE(HAVE_CONST_DL_PHDR_INFO, 1,
+    [Define if dl_iterate_phdr callback requires const struct dl_phdr_info *.])
+fi
+
 AC_ARG_ENABLE([tm-clone-registry],
 [  --disable-tm-clone-registry    disable TM clone registry],
 [

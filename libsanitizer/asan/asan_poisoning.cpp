@@ -184,6 +184,11 @@ uptr __asan_region_is_poisoned(uptr beg, uptr size) {
   uptr aligned_e = RoundDownTo(end, ASAN_SHADOW_GRANULARITY);
   uptr shadow_beg = MemToShadow(aligned_b);
   uptr shadow_end = MemToShadow(aligned_e);
+
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+  // Allocate any missing chunk to allow mem_is_zero calls.
+  AllocShadow(shadow_beg, shadow_end);
+#endif
   // First check the first and the last application bytes,
   // then check the ASAN_SHADOW_GRANULARITY-aligned region by calling
   // mem_is_zero on the corresponding shadow.

@@ -303,6 +303,10 @@ case "${host_os}" in
     os_include_dir="os/qnx/qnx6.1"
     c_model=c
     ;;
+  nto*)
+    # QNX Neutrino
+    os_include_dir="os/qnx/nto8.0"
+    ;;
   rtems*)
     # Use libatomic if necessary and avoid libstdc++ specific atomicity support
     atomicity_dir="cpu/generic/atomicity_builtins"

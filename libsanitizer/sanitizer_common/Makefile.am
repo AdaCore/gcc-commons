@@ -56,7 +56,9 @@ sanitizer_common_files = \
 	sanitizer_procmaps_common.cpp \
 	sanitizer_procmaps_linux.cpp \
 	sanitizer_procmaps_mac.cpp \
+	sanitizer_procmaps_qnx.cpp \
 	sanitizer_procmaps_solaris.cpp \
+	sanitizer_qnx.cpp \
 	sanitizer_range.cpp \
 	sanitizer_solaris.cpp \
 	sanitizer_stack_store.cpp \

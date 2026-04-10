@@ -7343,6 +7343,19 @@ struct phdr_data
   int exe_descriptor;
 };
 
+/* The dl_iterate_phdr() function is a de facto standard for ELF introspection,
+   but the callback signature varies across platforms.
+   This typedef ensures the callback signature matches the system headers to
+   avoid compiler warnings/errors regarding incompatible function pointers. */
+#ifdef HAVE_CONST_DL_PHDR_INFO
+/* Required for some systems like QNX */
+typedef const struct dl_phdr_info *dl_phdr_info_ptr;
+#else /* HAVE_CONST_DL_PHDR_INFO */
+/* Default for glibc (Linux) and LSB-compliant systems that define the 'info'
+   argument as a non-const pointer */
+typedef struct dl_phdr_info *dl_phdr_info_ptr;
+#endif /* HAVE_CONST_DL_PHDR_INFO */
+
 /* Callback passed to dl_iterate_phdr.  Load debug info from shared
    libraries.  */
 
@@ -7350,8 +7363,9 @@ static int
 #ifdef __i386__
 __attribute__ ((__force_align_arg_pointer__))
 #endif
-phdr_callback (struct dl_phdr_info *info, size_t size ATTRIBUTE_UNUSED,
+phdr_callback (dl_phdr_info_ptr info, size_t size ATTRIBUTE_UNUSED,
 	       void *pdata)
+
 {
   struct phdr_data *pd = (struct phdr_data *) pdata;
   const char *filename;

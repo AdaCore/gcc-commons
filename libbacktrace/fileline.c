@@ -97,6 +97,19 @@ hpux_get_executable_path (struct backtrace_state *state,
 
 #endif
 
+#ifdef __QNX__
+static char *
+qnx_get_executable_path (void)
+{
+  return _cmdname(NULL);
+}
+
+#else
+
+#define qnx_get_executable_path(void) NULL
+
+#endif
+
 #if !defined (HAVE_KERN_PROC_ARGS) && !defined (HAVE_KERN_PROC)
 
 #define sysctl_exec_name1(state, error_callback, data) NULL
@@ -276,7 +289,7 @@ fileline_initialize (struct backtrace_state *state,
 
   descriptor = -1;
   called_error_callback = 0;
-  for (pass = 0; pass < 11; ++pass)
+  for (pass = 0; pass < 12; ++pass)
     {
       int does_not_exist;
 
@@ -318,6 +331,9 @@ fileline_initialize (struct backtrace_state *state,
 	  break;
 	case 10:
 	  filename = hpux_get_executable_path (state, error_callback, data);
+	  break;
+	case 11:
+	  filename = qnx_get_executable_path ();
 	  break;
 	default:
 	  abort ();

@@ -32,7 +32,8 @@
 
 #include "tconfig.h"
 #include "tsystem.h"
-#if !defined(inhibit_libc) && !defined(__OpenBSD__)
+#include "auto-target.h"
+#if !defined(inhibit_libc) && !defined(__OpenBSD__) && !defined(__QNXNTO__)
 #include <elf.h>		/* Get DT_CONFIG.  */
 #endif
 #include "coretypes.h"
@@ -45,6 +46,10 @@
 #include "unwind-dw2-fde.h"
 #include "unwind-compat.h"
 #include "gthr.h"
+
+#ifdef __QNXNTO__
+#include <sys/nto_version.h>    /* Get _NTO_VERSION */
+#endif
 
 #if !defined(inhibit_libc) && defined(HAVE_LD_EH_FRAME_HDR) \
     && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ > 2) \
@@ -83,9 +88,30 @@
 # define USE_PT_GNU_EH_FRAME
 #endif
 
+
+#if !defined(inhibit_libc) && defined(HAVE_LD_EH_FRAME_HDR) \
+    && defined(__QNXNTO__) && _NTO_VERSION >= 660
+#if __PTR_BITS__ == 32
+# define ElfW(type) Elf32_##type
+#elif __PTR_BITS__ == 64
+# define ElfW(type) Elf64_##type
+#else
+#error __PTR_BITS_ not defined
+#endif
+# define USE_PT_GNU_EH_FRAME
+#endif
+
+
+
+
 #if defined(USE_PT_GNU_EH_FRAME)
 
+#if defined(__QNXNTO__)
+// QNX doesn't provide link.h directly, but sys/link.h
+#include <sys/link.h>
+#else
 #include <link.h>
+#endif
 
 #ifndef __RELOC_POINTER
 # define __RELOC_POINTER(ptr, base) ((ptr) + (base))
@@ -185,14 +211,31 @@ base_from_cb_data (unsigned char encoding __attribute__ ((unused)),
 #endif
 }
 
+/**
+ * dl_iterate_phdr Callback Compatibility Wrapper
+ *
+ * The dl_iterate_phdr() function is a de facto standard for ELF introspection,
+ * but the callback signature varies across platforms.
+ * This typedef ensures the callback signature matches the system headers to
+ * avoid compiler warnings/errors regarding incompatible function pointers.
+ */
+#ifdef HAVE_CONST_DL_PHDR_INFO
+/* Required for some systems like QNX */
+typedef const struct dl_phdr_info *dl_phdr_info_ptr;
+#else /* HAVE_CONST_DL_PHDR_INFO */
+/* Default for glibc (Linux) and LSB-compliant systems that
+ * define the 'info' argument as a non-const pointer */
+typedef struct dl_phdr_info *dl_phdr_info_ptr;
+#endif /* HAVE_CONST_DL_PHDR_INFO */
+
 static int
-_Unwind_IteratePhdrCallback (struct dl_phdr_info *info, size_t size, void *ptr)
+_Unwind_IteratePhdrCallback (dl_phdr_info_ptr info, size_t size, void *ptr)
 {
   struct unw_eh_callback_data *data = (struct unw_eh_callback_data *) ptr;
   const ElfW(Phdr) *phdr, *p_eh_frame_hdr, *p_dynamic;
   long n, match;
 #if defined __FRV_FDPIC__ || defined __BFIN_FDPIC__
-  struct elf32_fdpic_loadaddr load_base;
+  const struct elf32_fdpic_loadaddr load_base;
 #else
   _Unwind_Ptr load_base;
 #endif
@@ -220,7 +263,7 @@ _Unwind_IteratePhdrCallback (struct dl_phdr_info *info, size_t size, void *ptr)
   if (data->check_cache && size >= sizeof (struct ext_dl_phdr_info))
     {
       static unsigned long long adds = -1ULL, subs;
-      struct ext_dl_phdr_info *einfo = (struct ext_dl_phdr_info *) info;
+      const struct ext_dl_phdr_info *einfo = (const struct ext_dl_phdr_info *) info;
 
       /* We use a least recently used cache replacement policy.  Also,
 	 the most recently used cache entries are placed at the head
