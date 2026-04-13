@@ -592,6 +592,11 @@ static void PrintShadowMemoryForAddress(uptr addr) {
     // the user address is near the bottom, top, or shadow gap of the address
     // space.
     if (!AddrIsInShadow(row_shadow_addr)) continue;
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+    // Early or late rows can belong to another shadow chunk.
+    // Allocate them if not yet done allowing calls PrintMemoryByte.
+    AllocShadow(row_shadow_addr);
+#endif
     const char *prefix = (i == 0) ? "=>" : "  ";
     PrintShadowBytes(&str, prefix, (u8 *)row_shadow_addr, (u8 *)shadow_addr,
                      n_bytes_per_row);

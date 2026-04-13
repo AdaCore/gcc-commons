@@ -628,6 +628,9 @@ struct Allocator {
     if (size != size_rounded_down_to_granularity && CanPoisonMemory()) {
       u8 *shadow =
           (u8 *)MemToShadow(user_beg + size_rounded_down_to_granularity);
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+      AllocShadow((uptr) shadow);
+#endif
       *shadow = fl.poison_partial ? (size & (ASAN_SHADOW_GRANULARITY - 1)) : 0;
     }
 

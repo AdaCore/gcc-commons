@@ -23,22 +23,6 @@ namespace __asan {
 void SetCanPoisonMemory(bool value);
 bool CanPoisonMemory();
 
-#if ASAN_DYNAMIC_SHADOW_ALLOCATION
-ALWAYS_INLINE void AllocShadow(uptr beg, uptr end) {
-  uptr chunk_beg = SHADOW_MEM_TO_CHUNK(beg);
-  uptr chunk_end = SHADOW_MEM_TO_CHUNK(end);
-
-  for (uptr i = chunk_beg; i <= chunk_end; i++) {
-    if (shadow_chunk_allocated[i])
-      continue;
-
-    MmapFixedOrDie(kLowShadowBeg + i * shadow_chunk_size,
-		   shadow_chunk_size, "shadown maping");
-    shadow_chunk_allocated[i] = true;
-  }
-}
-#endif
-
 // Poisons the shadow memory for "size" bytes starting from "addr".
 void PoisonShadow(uptr addr, uptr size, u8 value);
 
@@ -99,7 +83,7 @@ ALWAYS_INLINE void FastPoisonShadowPartialRightRedzone(
   bool poison_partial = flags()->poison_partial;
   u8 *shadow = (u8*)MEM_TO_SHADOW(aligned_addr);
 #if ASAN_DYNAMIC_SHADOW_ALLOCATION
-  AllocShadow((uptr)shadow, (uptr)shadow);
+  AllocShadow((uptr)shadow);
 #endif
   for (uptr i = 0; i < redzone_size; i += ASAN_SHADOW_GRANULARITY, shadow++) {
     if (i + ASAN_SHADOW_GRANULARITY <= size) {

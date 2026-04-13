@@ -156,11 +156,15 @@ void __asan_report_ ## type ## _n_noabort(uptr addr, uptr size) {           \
 ASAN_REPORT_ERROR_N(load, false)
 ASAN_REPORT_ERROR_N(store, true)
 
+// Check the allocation of the shadow pointer
+#define ASAN_MEMORY_ACCESS_CALLBACK_BODY_SHADOW_ALLOCATED(s)	\
+  (!ASAN_DYNAMIC_SHADOW_ALLOCATION || SHADOW_MEM_IS_ALLOCATED(s))
+
 #define ASAN_MEMORY_ACCESS_CALLBACK_BODY(type, is_write, size, exp_arg, fatal) \
   uptr sp = MEM_TO_SHADOW(addr);                                               \
   uptr s = size <= ASAN_SHADOW_GRANULARITY ? *reinterpret_cast<u8 *>(sp)       \
                                            : *reinterpret_cast<u16 *>(sp);     \
-  if (UNLIKELY(s)) {                                                           \
+  if (UNLIKELY(ASAN_MEMORY_ACCESS_CALLBACK_BODY_SHADOW_ALLOCATED(s) && (s))) { \
     if (UNLIKELY(size >= ASAN_SHADOW_GRANULARITY ||                            \
                  ((s8)((addr & (ASAN_SHADOW_GRANULARITY - 1)) + size - 1)) >=  \
                      (s8)s)) {                                                 \
