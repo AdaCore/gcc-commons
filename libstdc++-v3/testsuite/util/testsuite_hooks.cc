@@ -40,8 +40,7 @@
 // that System V semaphores are available.
 #if defined(_GLIBCXX_HAVE_SYS_TYPES_H)		\
     && defined(_GLIBCXX_HAVE_SYS_IPC_H)		\
-    && defined(_GLIBCXX_HAVE_SYS_SEM_H)		\
-    && defined(_GLIBCXX_HAVE_SEMCTL)
+    && defined(_GLIBCXX_HAVE_SYS_SEM_H)
 #define _GLIBCXX_SYSV_SEM
 #endif
 
