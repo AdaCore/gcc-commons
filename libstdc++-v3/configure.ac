@@ -264,9 +264,6 @@ strings.h sys/ipc.h sys/isa_defs.h sys/machine.h sys/param.h \
 sys/resource.h sys/sem.h sys/stat.h sys/time.h sys/types.h unistd.h \
 wchar.h wctype.h linux/types.h])
 
-# Additional check for sem.h provided funtions
-AC_CHECK_FUNC([semctl])
-
 AC_CHECK_HEADERS([linux/random.h], [], [],
 [[#ifdef HAVE_LINUX_TYPES_H
 # include <linux/types.h>
