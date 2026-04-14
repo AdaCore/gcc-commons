@@ -469,6 +469,30 @@ AC_DEFUN([GLIBCXX_CHECK_WRITEV], [
   AC_LANG_RESTORE
 ])
 
+dnl
+dnl Check whether semctl is available in <sys/sem.h>, and define HAVE_SEMCTL.
+dnl
+AC_DEFUN([GLIBCXX_CHECK_SEMCTL], [
+
+  AC_LANG_SAVE
+  AC_LANG_CPLUSPLUS
+  ac_save_CXXFLAGS="$CXXFLAGS"
+  CXXFLAGS="$CXXFLAGS -fno-exceptions"
+
+  AC_CACHE_CHECK([for semctl], glibcxx_cv_SEMCTL, [
+    GCC_TRY_COMPILE_OR_LINK(
+      [#include <sys/sem.h>],
+      [semctl(0, 0, 0, 0);],
+      [glibcxx_cv_SEMCTL=yes],
+      [glibcxx_cv_SEMCTL=no])
+  ])
+  if test $glibcxx_cv_SEMCTL = yes; then
+    AC_DEFINE(HAVE_SEMCTL, 1, [Define if semctl is available in <sys/sem.h>.])
+  fi
+
+  CXXFLAGS="$ac_save_CXXFLAGS"
+  AC_LANG_RESTORE
+])
 
 dnl
 dnl Check whether LFS support is available.
