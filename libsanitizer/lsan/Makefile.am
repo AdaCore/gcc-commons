@@ -20,7 +20,8 @@ endif
 sanitizer_lsan_files = \
 	lsan_common.cpp \
 	lsan_common_linux.cpp \
-	lsan_common_mac.cpp
+	lsan_common_mac.cpp \
+	lsan_common_qnx.cpp
 
 lsan_files = \
 	$(sanitizer_lsan_files) \

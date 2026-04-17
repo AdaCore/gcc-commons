@@ -86,6 +86,7 @@ case "${target}" in
 	fi
 	;;
   aarch64*-*-qnx*)
+	LSAN_SUPPORTED=yes
 	;;
   *)
 	UNSUPPORTED=1

@@ -226,15 +226,21 @@ uptr internal_execve(const char *filename, char *const argv[],
   return _REAL(execve, filename, argv, envp);
 }
 
+void internal_pthread_exit(void *ret) {
+  DEFINE__REAL(void, pthread_exit, void* ret);
+  return _REAL(pthread_exit, ret);
+}
+
 void internal_join_thread(void *th) {
-  Printf("GetThreadStackTopAndBottom not implemented for QNX\n");
-  Die();
+  internal_pthread_join(th, nullptr);
 }
 
 void *internal_start_thread(void *(*func)(void *arg), void *arg) {
-  Printf("GetThreadStackTopAndBottom not implemented for QNX\n");
-  Die();
-  return NULL;
+  // Start the thread with signals blocked, otherwise it can steal user signals.
+  ScopedBlockSignals block(nullptr);
+  void *th;
+  internal_pthread_create(&th, nullptr, func, arg);
+  return (void*)(*(pthread_t*)(&th));
 }
 
 
