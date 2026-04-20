@@ -331,6 +331,30 @@ extern uptr shadow_chunk_size;
 
 namespace __asan {
 
+#if ASAN_DYNAMIC_SHADOW_ALLOCATION
+  ALWAYS_INLINE void AllocShadow(uptr beg, uptr end) {
+    uptr chunk_beg = SHADOW_MEM_TO_CHUNK(beg);
+    uptr chunk_end = SHADOW_MEM_TO_CHUNK(end);
+    CHECK(chunk_beg <= chunk_end);
+
+    for (uptr i = chunk_beg; i <= chunk_end; i++) {
+      if (LIKELY(shadow_chunk_allocated[i]))
+	continue;
+
+      MmapFixedOrDie(kLowShadowBeg + i * shadow_chunk_size,
+		     shadow_chunk_size, "shadow maping");
+      shadow_chunk_allocated[i] = true;
+    }
+  }
+
+  ALWAYS_INLINE void AllocShadow(uptr shm) {
+    if (LIKELY(SHADOW_MEM_IS_ALLOCATED(shm)))
+      return;
+
+    AllocShadow(shm, shm);
+  }
+#endif
+
 static inline bool AddrIsInLowMem(uptr a) {
   PROFILE_ASAN_MAPPING();
   return a <= kLowMemEnd;
