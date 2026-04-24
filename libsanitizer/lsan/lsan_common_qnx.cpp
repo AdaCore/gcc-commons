@@ -24,75 +24,17 @@
 #include "sanitizer_common/sanitizer_posix.h"
 #include "sanitizer_common/sanitizer_stackdepot.h"
 
-#include "lsan_allocator.h"
-
 namespace __lsan {
-
-// Cannot use THREADLOCAL as QNX TLS support is based on libgcc emultls
-// which calls malloc behind the scene. It will trigger an infinite loop.
-class ThreadContextLsanBase;
-typedef struct {
-  int disable_counter;
-  ThreadContextLsanBase *current_thread;
-  AllocatorCache cache;
-} thread_local_data_t;
-
-static pthread_key_t key;
-static pthread_once_t key_once = PTHREAD_ONCE_INIT;
-
-// The main thread destructor requires the current thread,
-// so we can't destroy it until it's been used and reset.
-void restore_tid_data(void *ptr) {
-  thread_local_data_t *data = (thread_local_data_t *)ptr;
-  if (data->current_thread)
-    pthread_setspecific(key, data);
-}
-
-static void make_tls_key() {
-  CHECK_EQ(pthread_key_create(&key, restore_tid_data), 0);
-}
-
-static thread_local_data_t *get_tls_val(bool alloc) {
-  pthread_once(&key_once, make_tls_key);
-
-  thread_local_data_t *ptr = (thread_local_data_t *)pthread_getspecific(key);
-  if (ptr == NULL && alloc) {
-    ptr = (thread_local_data_t *)InternalAlloc(sizeof(*ptr));
-    ptr->disable_counter = 0;
-    ptr->current_thread = nullptr;
-    pthread_setspecific(key, ptr);
-  }
-
-  return ptr;
-}
-
-bool DisabledInThisThread() {
-  thread_local_data_t *data = get_tls_val(false);
-  return data ? data->disable_counter > 0 : false;
-}
-
-void DisableInThisThread() { ++get_tls_val(true)->disable_counter; }
-
+__attribute__((tls_model("initial-exec")))
+THREADLOCAL int disable_counter;
+bool DisabledInThisThread() { return disable_counter > 0; }
+void DisableInThisThread() { disable_counter++; }
 void EnableInThisThread() {
-  int *disable_counter = &get_tls_val(true)->disable_counter;
-  if (*disable_counter == 0) {
+  if (disable_counter == 0) {
     DisableCounterUnderflow();
   }
-  --*disable_counter;
+  disable_counter--;
 }
-
-ThreadContextLsanBase *GetCurrentThread() {
-  thread_local_data_t *data = get_tls_val(false);
-  return data ? data->current_thread : nullptr;
-}
-
-void SetCurrentThread(ThreadContextLsanBase *tctx) {
-  get_tls_val(true)->current_thread = tctx;
-}
-
-AllocatorCache *GetAllocatorCache() { return &get_tls_val(true)->cache; }
-
-void ReplaceSystemMalloc() {}
 
 LoadedModule *GetLinker() { return nullptr; }
 
