@@ -149,7 +149,8 @@ liblsan_la_DEPENDENCIES =  \
 	$(top_builddir)/sanitizer_common/libsanitizer_common.la \
 	$(top_builddir)/interception/libinterception.la \
 	$(am__append_1) $(am__DEPENDENCIES_1)
-am__objects_1 = lsan_common.lo lsan_common_linux.lo lsan_common_mac.lo
+am__objects_1 = lsan_common.lo lsan_common_linux.lo lsan_common_mac.lo \
+	lsan_common_qnx.lo
 am__objects_2 = $(am__objects_1) lsan.lo lsan_linux.lo lsan_mac.lo \
 	lsan_malloc_mac.lo lsan_allocator.lo lsan_interceptors.lo \
 	lsan_thread.lo lsan_posix.lo
@@ -395,7 +396,8 @@ noinst_LTLIBRARIES = libsanitizer_lsan.la
 sanitizer_lsan_files = \
 	lsan_common.cpp \
 	lsan_common_linux.cpp \
-	lsan_common_mac.cpp
+	lsan_common_mac.cpp \
+	lsan_common_qnx.cpp
 
 lsan_files = \
 	$(sanitizer_lsan_files) \
@@ -557,6 +559,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_common.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_common_linux.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_common_mac.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_common_qnx.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_interceptors.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_linux.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/lsan_mac.Plo@am__quote@

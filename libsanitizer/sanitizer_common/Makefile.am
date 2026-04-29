@@ -71,6 +71,7 @@ sanitizer_common_files = \
 	sanitizer_stacktrace_printer.cpp \
 	sanitizer_stoptheworld_linux_libcdep.cpp \
 	sanitizer_stoptheworld_mac.cpp \
+	sanitizer_stoptheworld_qnx.cpp \
 	sanitizer_suppressions.cpp \
 	sanitizer_symbolizer.cpp \
 	sanitizer_symbolizer_libbacktrace.cpp \

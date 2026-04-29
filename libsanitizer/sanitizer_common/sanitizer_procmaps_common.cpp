@@ -94,9 +94,11 @@ MemoryMappingLayout::~MemoryMappingLayout() {
     UnmapOrDie(data_.proc_self_maps.data, data_.proc_self_maps.mmaped_size);
 }
 
+#if !SANITIZER_QNX
 void MemoryMappingLayout::Reset() {
   data_.current = data_.proc_self_maps.data;
 }
+#endif
 
 // static
 void MemoryMappingLayout::CacheMemoryMappings() {

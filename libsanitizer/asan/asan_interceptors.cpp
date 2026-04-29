@@ -276,7 +276,8 @@ INTERCEPTOR(int, pthread_create, void *thread, void *attr,
     asanThreadArgRetval().Create(detached, {start_routine, arg}, [&]() -> uptr {
       result = REAL(pthread_create)(thread, attr, asan_thread_start, t);
 #if SANITIZER_QNX
-      return result ? 0 : (uptr)(*(int *)(thread));
+      // pthread_t is always 32bit, possibly different from uptr.
+      return result ? 0 : (uptr)(*(u32 *)(thread));
 #else
       return result ? 0 : *(uptr *)(thread);
 #endif
@@ -311,6 +312,11 @@ INTERCEPTOR(int, pthread_detach, void *thread) {
 
 INTERCEPTOR(void, pthread_exit, void *retval) {
   asanThreadArgRetval().Finish(GetThreadSelf(), retval);
+#if SANITIZER_QNX
+  // A bug in our libstdc++ prevents the automatic call of destructors
+  // associated to TLS objects (see gcc#849).
+  PlatformTSDDtor(AsanTSDGet());
+#endif
   REAL(pthread_exit)(retval);
 }
 

@@ -28,11 +28,6 @@ void ReadProcMaps(ProcSelfMapsBuff *proc_maps) {
     proc_maps->mmaped_size = 0;
     proc_maps->len = 0;
   }
-
-  // Remove first line and its \n.
-  char *ndata = (char *)internal_memchr(proc_maps->data, '\n', proc_maps->len) + 1;
-  proc_maps->len -= ndata - proc_maps->data;
-  proc_maps->data = ndata;
 }
 
 // Parse a hexadecimal value in QNX /proc/self/pmap strings. Those start
@@ -41,6 +36,14 @@ static uptr ParseProcSelfMapHex(const char **p) {
   CHECK_EQ(*(*p)++, '0');
   CHECK_EQ(*(*p)++, 'x');
   return ParseHex(p);
+}
+
+void MemoryMappingLayout::Reset() {
+  data_.current = data_.proc_self_maps.data;
+
+  // Skip the first line, an helper, and its \n.
+  char *last = data_.proc_self_maps.data + data_.proc_self_maps.len;
+  data_.current = (char *)internal_memchr(data_.current, '\n', (uptr)last) + 1;
 }
 
 bool MemoryMappingLayout::Next(MemoryMappedSegment *segment) {
