@@ -311,6 +311,11 @@ INTERCEPTOR(int, pthread_detach, void *thread) {
 
 INTERCEPTOR(void, pthread_exit, void *retval) {
   asanThreadArgRetval().Finish(GetThreadSelf(), retval);
+#if SANITIZER_QNX
+  // A bug in our libstdc++ prevents the automatic call of destructors
+  // associated to TLS objects (see gcc#849).
+  PlatformTSDDtor(AsanTSDGet());
+#endif
   REAL(pthread_exit)(retval);
 }
 
