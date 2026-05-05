@@ -40,25 +40,27 @@ LoadedModule *GetLinker() { return nullptr; }
 
 void InitializePlatformSpecificModules() {}
 
+static int ProcessGlobalRegionsCallback(const struct dl_phdr_info *info, size_t size,
+                                        void *data) {
+  Frontier *frontier = reinterpret_cast<Frontier *>(data);
+  for (uptr j = 0; j < info->dlpi_phnum; j++) {
+    const Elf64_Phdr *phdr = &(info->dlpi_phdr[j]);
+    // We're looking for .data and .bss sections, which reside in writeable,
+    // loadable segments.
+    if (!(phdr->p_flags & PF_W) || (phdr->p_type != PT_LOAD) ||
+        (phdr->p_memsz == 0))
+      continue;
+    uptr begin = info->dlpi_addr + phdr->p_vaddr;
+    uptr end = begin + phdr->p_memsz;
+    ScanGlobalRange(begin, end, frontier);
+  }
+  return 0;
+}
+
 // Scans global variables for heap pointers.
 void ProcessGlobalRegions(Frontier *frontier) {
-  MemoryMappingLayout memory_mapping(false);
-  InternalMmapVector<LoadedModule> modules;
-  modules.reserve(128);
-  memory_mapping.DumpListOfModules(&modules);
-  for (uptr i = 0; i < modules.size(); ++i) {
-    // Even when global scanning is disabled, we still need to scan
-    // system libraries for stashed pointers
-    if (!flags()->use_globals && modules[i].instrumented()) continue;
-
-    for (const __sanitizer::LoadedModule::AddressRange &range :
-         modules[i].ranges()) {
-      // Sections storing global variables are writable and non-executable
-      if (range.executable || !range.writable) continue;
-
-      ScanGlobalRange(range.beg, range.end, frontier);
-    }
-  }
+  if (!flags()->use_globals) return;
+  dl_iterate_phdr(ProcessGlobalRegionsCallback, frontier);
 }
 
 void ProcessPlatformSpecificAllocations(Frontier *frontier) {}
