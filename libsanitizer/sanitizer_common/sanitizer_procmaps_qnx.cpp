@@ -84,15 +84,18 @@ bool MemoryMappingLayout::Next(MemoryMappedSegment *segment) {
   if ((l_prot & PROT_EXEC) != 0)
     segment->protection |= kProtectionExecute;
 
+  // Ignore all fields up to "offset".
+  ParseProcSelfMapHex(&data_.current);
+  CHECK_EQ(*data_.current++, ',');
+  ParseProcSelfMapHex(&data_.current);
+  CHECK_EQ(*data_.current++, ',');
+  ParseProcSelfMapHex(&data_.current);
+  CHECK_EQ(*data_.current++, ',');
+
+  segment->offset = ParseProcSelfMapHex(&data_.current);
+  CHECK_EQ(*data_.current++, ',');
+
   // Ignore all fields up to "path".
-  ParseProcSelfMapHex(&data_.current);
-  CHECK_EQ(*data_.current++, ',');
-  ParseProcSelfMapHex(&data_.current);
-  CHECK_EQ(*data_.current++, ',');
-  ParseProcSelfMapHex(&data_.current);
-  CHECK_EQ(*data_.current++, ',');
-  ParseProcSelfMapHex(&data_.current);
-  CHECK_EQ(*data_.current++, ',');
   ParseProcSelfMapHex(&data_.current);
   CHECK_EQ(*data_.current++, ',');
   ParseProcSelfMapHex(&data_.current);
