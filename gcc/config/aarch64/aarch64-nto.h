@@ -51,7 +51,8 @@ along with GCC; see the file COPYING3.  If not see
      %{rdynamic:-export-dynamic}} \
    --dynamic-linker /usr/lib/ldqnx-64.so.2 \
   } \
- -X %{mbig-endian:-EB;:-EL}"
+ -X %{mbig-endian:-EB;:-EL}" \
+ AARCH64_ERRATA_LINK_SPEC
 
 #undef  CPP_SPEC
 #define CPP_SPEC \
@@ -62,6 +63,12 @@ along with GCC; see the file COPYING3.  If not see
 	       -D__LITTLEENDIAN__ -D__AARCH64EL__} \
  %{posix:-D_POSIX_SOURCE} \
  %{pthread:}"
+
+#undef CC1_SPEC
+#define CC1_SPEC AARCH64_ERRATA_COMPILE_SPEC
+
+#undef CC1PLUS_SPEC
+#define CC1PLUS_SPEC AARCH64_ERRATA_COMPILE_SPEC
 
 #undef TARGET_OS_CPP_BUILTINS
 #define TARGET_OS_CPP_BUILTINS()                \
