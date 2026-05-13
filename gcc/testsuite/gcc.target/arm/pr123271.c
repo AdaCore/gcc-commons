@@ -1,4 +1,4 @@
-/* { dg-options "-O2 -ftrapv" } */
+/* { dg-options "-O2 -ftrapv -mno-long-calls" } */
 /* { dg-final { check-function-bodies "**" "" "" } } */
 
 int sub(int a, int b)
