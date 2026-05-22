@@ -9,7 +9,8 @@ LIB2ADD_ST += $(srcdir)/config/arm/fp16.c
 
 LIB2ADDEH = $(srcdir)/config/arm/unwind-arm.c \
   $(srcdir)/config/arm/libunwind.S \
-  $(srcdir)/config/arm/pr-support.c $(srcdir)/unwind-c.c
+  $(srcdir)/config/arm/pr-support.c \
+  $(srcdir)/unwind-sjlj.c $(srcdir)/unwind-c.c
 
 # Add the BPABI names.
 SHLIB_MAPFILES += $(srcdir)/config/arm/libgcc-bpabi.ver

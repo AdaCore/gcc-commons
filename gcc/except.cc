@@ -2943,6 +2943,10 @@ switch_to_exception_section (const char * ARG_UNUSED (fnname))
   section *s;
 
   if (exception_section
+  /* Don't use target-specific assembler directives for SJLJ exceptions.  */
+      && !(targetm_common.have_named_sections
+	   && SECTION_STYLE (exception_section) == SECTION_UNNAMED
+	   && targetm_common.except_unwind_info (&global_options) == UI_SJLJ)
   /* Don't use the cached section for comdat if it will be different. */
 #ifdef HAVE_LD_EH_GC_SECTIONS
       && !(targetm_common.have_named_sections

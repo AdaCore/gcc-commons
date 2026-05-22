@@ -30,9 +30,15 @@ along with GCC; see the file COPYING3.  If not see
 enum unwind_info_type
 default_except_unwind_info (struct gcc_options *opts ATTRIBUTE_UNUSED)
 {
-  /* Obey the configure switch to turn on sjlj exceptions.  */
+  /* Honor the --enable-sjlj-exceptions configure switch.  */
 #ifdef CONFIG_SJLJ_EXCEPTIONS
   if (CONFIG_SJLJ_EXCEPTIONS)
+    return UI_SJLJ;
+#endif
+
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
     return UI_SJLJ;
 #endif
 
@@ -50,9 +56,15 @@ default_except_unwind_info (struct gcc_options *opts ATTRIBUTE_UNUSED)
 enum unwind_info_type
 dwarf2_except_unwind_info (struct gcc_options *opts ATTRIBUTE_UNUSED)
 {
-  /* Obey the configure switch to turn on sjlj exceptions.  */
+  /* Honor the --enable-sjlj-exceptions configure switch.  */
 #ifdef CONFIG_SJLJ_EXCEPTIONS
   if (CONFIG_SJLJ_EXCEPTIONS)
+    return UI_SJLJ;
+#endif
+
+  /* Honor the --enable-dual-exceptions configure switch.  */
+#ifdef CONFIG_DUAL_EXCEPTIONS
+  if (CONFIG_DUAL_EXCEPTIONS && opts->x_flag_sjlj)
     return UI_SJLJ;
 #endif
 

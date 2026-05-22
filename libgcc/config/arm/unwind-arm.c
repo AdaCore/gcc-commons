@@ -21,6 +21,8 @@
    see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#ifndef __USING_SJLJ_EXCEPTIONS__
+
 #pragma GCC target ("general-regs-only")
 #include "unwind.h"
 
@@ -560,3 +562,5 @@ _Unwind_SetIP (struct _Unwind_Context *context, _Unwind_Ptr val)
   _Unwind_SetGR (context, 15, val | (_Unwind_GetGR (context, 15) & 1));
 }
 #endif
+
+#endif /* USING_SJLJ_EXCEPTIONS */
