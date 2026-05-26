@@ -473,6 +473,10 @@ AC_DEFUN([gcc_GAS_FLAGS],
     dnl Override the default, which may be incompatible.
     gcc_cv_as_flags=--x32
     ;;
+  x86_64-*-linux-gnuabi32 | x86_64-*-mingw32abi32)
+    dnl Override the default, which may be incompatible.
+    gcc_cv_as_flags=--32
+    ;;
   x86_64-*-linux*)
     dnl Override the default, which may be incompatible.
     gcc_cv_as_flags=--64
