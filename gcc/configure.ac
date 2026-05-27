@@ -3905,7 +3905,7 @@ changequote(,)dnl
       tls_as_opt="--fatal-warnings"
     fi
     case "$target" in
-      i[34567]86-*-*)
+      i[34567]86-*-* | x86_64-*-linux-gnuabi32 | x86_64-*-mingw32abi32)
 	if test x$on_solaris = xyes; then
 	  case $gas_flag in
 	    yes) tls_as_opt="$tls_as_opt --32" ;;
