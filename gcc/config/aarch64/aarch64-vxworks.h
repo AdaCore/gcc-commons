@@ -59,6 +59,17 @@ along with GCC; see the file COPYING3.  If not see
     VXWORKS_OS_CPP_BUILTINS ();		  \
   } while (0)
 
+/* Select a straight DW_EH_PE_absptr as the PREFERRED_EH_DATA_FORMAT for
+   global references in kernel modules, to make sure that they are resolved at
+   partial link time and not possibly deferred to module load time, e.g. for
+   linkonce attempts with dw.ref.  This is necessary at least for personality
+   routines, as the personality routines of other modules could be candidates
+   at dynamic load points.  */
+#undef ASM_PREFERRED_EH_DATA_FORMAT
+#define ASM_PREFERRED_EH_DATA_FORMAT(CODE, GLOBAL)		\
+  (((GLOBAL) && !TARGET_VXWORKS_RTP) ? DW_EH_PE_absptr		\
+   : aarch64_asm_preferred_eh_data_format ((CODE), (GLOBAL)))
+
 /* Static stack checking is supported.  */
 #define STACK_CHECK_STATIC_BUILTIN 1
 
