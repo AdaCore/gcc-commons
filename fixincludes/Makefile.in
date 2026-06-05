@@ -189,6 +189,9 @@ install : all
 	  $(DESTDIR)$(itoolsdatadir)/include/README
 	$(INSTALL_SCRIPT) fixinc.sh $(DESTDIR)$(itoolsdir)/fixinc.sh
 	$(INSTALL_PROGRAM) $(FI) $(DESTDIR)$(itoolsdir)/$(FI)
+	if [ -f $(AF) ] ; then \
+	  $(INSTALL_PROGRAM) $(AF) $(DESTDIR)$(itoolsdir)/$(AF); \
+        fi;
 	$(INSTALL_SCRIPT) mkheaders $(DESTDIR)$(itoolsdir)/mkheaders
 
 install-strip: install
