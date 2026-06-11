@@ -1094,6 +1094,9 @@ case $cpu-$vendor in
 	ppc64le-* | powerpc64little-*)
 		cpu=powerpc64le
 		;;
+	r7-*)
+		cpu=riscv32
+		;;
 	sb1-*)
 		cpu=mipsisa64sb1
 		;;
