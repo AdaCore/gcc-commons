@@ -1267,6 +1267,16 @@ aarch64*-*-netbsd*)
 aarch64*-*-linux*)
 	tm_file="${tm_file} elfos.h gnu-user.h linux.h glibc-stdint.h"
 	tm_file="${tm_file} aarch64/aarch64-elf.h aarch64/aarch64-errata.h aarch64/aarch64-linux.h"
+
+        # Unlike done elsewhere, condition the addition of Android specific
+        # bits on the use of an android triplet, so absence of effect on !android
+        # targets is a lot easier to demonstrate.
+	case $target in
+	*android*)
+		tm_file="${tm_file} linux-android.h aarch64/aarch64-android.h"
+	        extra_options="${extra_options} linux-android.opt"
+		;;
+	esac
 	tmake_file="${tmake_file} aarch64/t-aarch64 aarch64/t-aarch64-linux"
 	tm_defines="${tm_defines}  TARGET_DEFAULT_ASYNC_UNWIND_TABLES=1"
 	case $target in
