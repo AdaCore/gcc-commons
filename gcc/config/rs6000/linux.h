@@ -138,6 +138,9 @@
 #define RS6000_DEFAULT_LONG_DOUBLE_SIZE 128
 #endif
 
+/* The stack pointer needs to be moved while checking the stack.  */
+#define STACK_CHECK_MOVING_SP 1
+
 /* Static stack checking is supported by means of probes.  */
 #define STACK_CHECK_STATIC_BUILTIN 1
 
