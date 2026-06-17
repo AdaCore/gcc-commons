@@ -1579,7 +1579,7 @@ extern poly_uint16 aarch64_sve_vg;
    as the extra arg space allows us to skip a check in alloca.  */
 #undef STACK_DYNAMIC_OFFSET
 #define STACK_DYNAMIC_OFFSET(FUNDECL)			   \
-   ((flag_stack_clash_protection			   \
+   ((do_stack_clash_protection ()			   \
      && cfun->calls_alloca				   \
      && known_lt (crtl->outgoing_args_size,		   \
 		  STACK_CLASH_MIN_BYTES_OUTGOING_ARGS))    \
