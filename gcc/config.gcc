@@ -1484,10 +1484,13 @@ arm*-*-linux-* | arm*-*-uclinuxfdpiceabi)
 	else
 	    target_cpu_cname="arm10tdmi"
 	fi
-	# Define multilib configuration for arm-linux-androideabi.
+	# arm-linux-androideabi particularities
 	case ${target} in
 	*-androideabi)
 	    tmake_file="$tmake_file arm/t-linux-androideabi"
+	    tm_file="$tm_file arm/androideabi.h"
+	    # Support for armv5 was dropped with NDK r17, in 2018
+	    with_arch=armv7-a
 	    ;;
 	esac
 	# The EABI requires the use of __cxa_atexit.
