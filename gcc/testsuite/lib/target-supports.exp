@@ -6219,6 +6219,21 @@ foreach { armfunc armflag armdefs } {
     }]
 }
 
+# Return 1 if current target supports both single- and double-precision FP
+proc check_effective_target_arm_mixed_fp { } {
+    if { ![istarget arm*-*-*] } {
+	return 0
+    }
+
+    return [check_no_compiler_messages arm_mixed_fp assembly {
+	// Mixed FP means we have hw FP, but only for SFmode (ignores HFmode)
+	#if !defined(__ARM_FP) || ((__ARM_FP & 0xc) != 0x4)
+	#error Not mixed FP
+	#endif
+	int main (void) { return 0; }
+    } "" ]
+}
+
 # Return 1 if GCC was configured with --with-mode=
 proc check_effective_target_default_mode { } {
 
