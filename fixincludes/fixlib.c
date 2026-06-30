@@ -337,6 +337,17 @@ system_with_shell (char* s)
   char *s_scan;
   int in_quotes;
 
+  /* In case the user shell is not a Cygwin or MSYS shell, but a pure Win32 application
+     then the quoting of the command line before passing to system should only quote
+     double quotes and preceding backslashes. As there is no way to determine the
+     nature of the underlying Posix shell spawned, the user needs to set SHELL_IS_WIN32
+     to a non empty value in order to force pure WIN32 semantic.
+   */
+  char *env_shell_is_win32 = getenv ("SHELL_IS_WIN32");
+
+  /* Set to 1 if Win32 quoting is used, 0 otherwise (default) */
+  int win32_quoting = (env_shell_is_win32 != NULL && strlen (env_shell_is_win32) > 0);
+
   if (env_shell == NULL)
     env_shell = getenv ("SHELL");
 
@@ -361,49 +372,106 @@ system_with_shell (char* s)
   strcpy (cmd_endp, z_shell_start_args);
   cmd_endp += strlen (z_shell_start_args);
 
-  /* Replace newlines and escape special chars */
-  in_quotes = 0;
-  for (s_scan = s; *s_scan; ++s_scan)
-    {
-      switch (*s_scan)
+  if (win32_quoting)
+  {
+     /* Used to count backslashes preceding a double quote */
+     int preceding_backslashes_count = 0;
+
+     in_quotes = 0;
+     for (s_scan = s; *s_scan; ++s_scan)
+     {
+        switch (*s_scan)
         {
-          case '\n':
-            if (in_quotes)
+           case '\n':
+              if (in_quotes)
+                {
+                  /* Replace newline inside quotes with '$'\n'' */
+                  strcpy (cmd_endp, z_shell_newline);
+                  cmd_endp += strlen (z_shell_newline);
+                }
+              else
+                {
+                  /* Replace newlines outside quotes with ; and merge subsequent newlines */
+                  *(cmd_endp++) = ';';
+                  *(cmd_endp++) = ' ';
+                  while (*(s_scan + 1) == '\n' || *(s_scan + 1) == ' ' || *(s_scan + 1) == '\t')
+                    ++s_scan;
+                }
+              preceding_backslashes_count = 0;
+              break;
+
+           case '\'':
+              /* Escape single quote and toggle in_quotes flag */
+              in_quotes = !in_quotes;
+              *(cmd_endp++) = *s_scan;
+              preceding_backslashes_count = 0;
+              break;
+           case '\\':
+              *(cmd_endp++) = *s_scan;
+              preceding_backslashes_count++;
+              break;
+           case '"':
+              for (int j = 0; j < preceding_backslashes_count; j++)
               {
-                /* Replace newline inside quotes with '$'\n'' */
-                strcpy (cmd_endp, z_shell_newline);
-                cmd_endp += strlen (z_shell_newline);
+                 *(cmd_endp++) = '\\';
               }
-            else
-              {
-                /* Replace newlines outside quotes with ; and merge subsequent newlines */
-                *(cmd_endp++) = ';';
-                *(cmd_endp++) = ' ';
-                while (*(s_scan + 1) == '\n' || *(s_scan + 1) == ' ' || *(s_scan + 1) == '\t')
-                  ++s_scan;
-              }
-            break;
-          case '\'':
-            /* Escape single quote and toggle in_quotes flag */
-            in_quotes = !in_quotes;
-            *(cmd_endp++) = *s_scan;
-            break;
-          case '\\':
-          case '`':
-            /* Escape backslash and backtick inside quotes */
-            if (in_quotes)
-               *(cmd_endp++) = '\\';
-            *(cmd_endp++) = *s_scan;
-            break;
-          case '"':
-            /* Escape double quotes always */
-            *(cmd_endp++) = '\\';
-            *(cmd_endp++) = *s_scan;
-            break;
-          default:
-            *(cmd_endp++) = *s_scan;
+              *(cmd_endp++) = '\\';
+              *(cmd_endp++) = *s_scan;
+              preceding_backslashes_count = 0;
+              break;
+           default:
+              *(cmd_endp++) = *s_scan;
+              preceding_backslashes_count = 0;
+              break;
         }
-    }
+     }
+  }
+  else
+  {
+     /* Replace newlines and escape special chars */
+     in_quotes = 0;
+     for (s_scan = s; *s_scan; ++s_scan)
+       {
+         switch (*s_scan)
+           {
+             case '\n':
+               if (in_quotes)
+                 {
+                   /* Replace newline inside quotes with '$'\n'' */
+                   strcpy (cmd_endp, z_shell_newline);
+                   cmd_endp += strlen (z_shell_newline);
+                 }
+               else
+                 {
+                   /* Replace newlines outside quotes with ; and merge subsequent newlines */
+                   *(cmd_endp++) = ';';
+                   *(cmd_endp++) = ' ';
+                   while (*(s_scan + 1) == '\n' || *(s_scan + 1) == ' ' || *(s_scan + 1) == '\t')
+                     ++s_scan;
+                 }
+               break;
+             case '\'':
+               /* Escape single quote and toggle in_quotes flag */
+               in_quotes = !in_quotes;
+               *(cmd_endp++) = *s_scan;
+               break;
+             case '\\':
+             case '`':
+               /* Escape backslash and backtick inside quotes */
+               if (in_quotes)
+                  *(cmd_endp++) = '\\';
+               *(cmd_endp++) = *s_scan;
+               break;
+             case '"':
+               /* Escape double quotes always */
+               *(cmd_endp++) = '\\';
+               *(cmd_endp++) = *s_scan;
+               break;
+             default:
+               *(cmd_endp++) = *s_scan;
+           }
+       }
+  }
 
   /* Closing quote */
   strcpy (cmd_endp, z_shell_end_args);
