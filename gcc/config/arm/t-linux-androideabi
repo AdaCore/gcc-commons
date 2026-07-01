@@ -1,8 +1,16 @@
-MULTILIB_OPTIONS     = march=armv7-a mthumb
-MULTILIB_DIRNAMES    = armv7-a thumb
-MULTILIB_EXCEPTIONS  =
-MULTILIB_MATCHES     =
-MULTILIB_OSDIRNAMES  =
+# Android NDKs provide a single version of the libraries per arch
+# and a matching set of headers in <sysroot>/usr/include/<multiarch>
+
+MULTIARCH_DIRNAME = arm-linux-androideabi
+
+MULTILIB_OPTIONS    = mthumb
+MULTILIB_DIRNAMES   =
+MULTILIB_EXCEPTIONS =
+MULTILIB_MATCHES    =
+
+# Have each variant refer to the single multiarch dir
+# so header files are found.
+MULTILIB_OSDIRNAMES = .=:$(MULTIARCH_DIRNAME) mthumb=:$(MULTIARCH_DIRNAME)
 
 # The "special" multilib can be used to build native applications for Android,
 # as opposed to native shared libraries that are then called via JNI.
