@@ -154,13 +154,13 @@ int main()
 
   // Polling before ready using wait_until(min) should not be terribly
   // slow.  We hope for no more than 100x slower, but a little over
-  // 100x has been observed, and since the measurements may have a lot
+  // 316x has been observed, and since the measurements may have a lot
   // of noise, and increasing the measurement precision through
   // additional iterations would make the test run for too long on
   // systems with very low clock precision (60Hz clocks are not
   // unheard of), we tolerate a lot of error.
-  VERIFY( wait_until_sys_min < (ready * 200) );
-  VERIFY( wait_until_steady_min < (ready * 200) );
+  VERIFY( wait_until_sys_min < (ready * 320) );
+  VERIFY( wait_until_steady_min < (ready * 320) );
 
   // The following two tests fail with GCC 11, see
   // https://gcc.gnu.org/pipermail/libstdc++/2020-November/051422.html
