@@ -71,6 +71,7 @@ namespace __asan {
 
 void InitializePlatformInterceptors() {}
 void InitializePlatformExceptionHandlers() {}
+void AsanLateInitPlatform() {}
 bool IsSystemHeapAddress(uptr addr) { return false; }
 
 #  if ASAN_PREMAP_SHADOW

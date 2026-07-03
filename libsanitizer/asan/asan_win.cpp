@@ -170,6 +170,7 @@ INTERCEPTOR_WINAPI(HANDLE, CreateThread, LPSECURITY_ATTRIBUTES security,
 
 namespace __asan {
 
+void AsanLateInitPlatform() {}
 void InitializePlatformInterceptors() {
   __interception::SetErrorReportCallback(Report);
 
