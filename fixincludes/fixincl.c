@@ -878,8 +878,7 @@ fix_with_system (tFixDesc* p_fixd,
 
   if (p_fixd->fd_flags & FD_SUBROUTINE)
     {
-      static const char z_applyfix_prog[] =
-        "/../fixincludes/applyfix" EXE_EXT;
+      static const char z_applyfix_prog[] = "/applyfix" EXE_EXT;
 
       struct stat buf;
       argsize = 32
