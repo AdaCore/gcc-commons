@@ -1,5 +1,6 @@
 /* { dg-do run } */
 /* { dg-require-effective-target riscv_v_ok } */
+/* { dg-skip-if "requires hosted libstdc++ for vector" { ! hostedlib } } */
 /* { dg-add-options riscv_v } */
 
 #include <riscv_vector.h>
