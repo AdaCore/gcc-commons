@@ -404,24 +404,7 @@ SignalContext::WriteFlag SignalContext::GetWriteFlag() const {
   return Unknown;
 }
 
-void InitializePlatformEarly() {
-  procfs_info pinfo;
-  int fd;
-
-  fd = open("/proc/self/ctl", (O_RDONLY | O_BINARY));
-  if (fd == -1) {
-    Printf("Failed to get /proc/self/ctl (errno %d).\n", errno);
-    Die();
-  }
-
-  // Abort when ASLR is enabled.
-  devctl(fd, DCMD_PROC_INFO, &pinfo, sizeof(pinfo), NULL);
-  if (pinfo.flags & _NTO_PF_ASLR) {
-    Printf("Sanitizers are not compatible with enabled ASLR.\n");
-    Printf("To disable ASLR: \"on -ad <program>\".\n");
-    Die();
-  }
-}
+void InitializePlatformEarly() {}
 
 void InitializePlatformCommonFlags(CommonFlags *cf) {}
 
@@ -454,7 +437,24 @@ uptr GetMaxUserVirtualAddress() {
   return GetUserVirtualAddress();
 }
 
-void CheckASLR() {}
+void CheckASLR() {
+  procfs_info pinfo;
+  int fd;
+
+  fd = open("/proc/self/ctl", (O_RDONLY | O_BINARY));
+  if (fd == -1) {
+    Printf("Failed to get /proc/self/ctl (errno %d).\n", errno);
+    Die();
+  }
+
+  // Abort when ASLR is enabled.
+  devctl(fd, DCMD_PROC_INFO, &pinfo, sizeof(pinfo), NULL);
+  if (pinfo.flags & _NTO_PF_ASLR) {
+    Printf("Sanitizers are not compatible with enabled ASLR.\n");
+    Printf("To disable ASLR: \"on -ad <program>\".\n");
+    Die();
+  }
+}
 
 // --------------- sanitizer_mutex.h
 
