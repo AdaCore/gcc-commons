@@ -43,7 +43,7 @@ void InitializePlatformExceptionHandlers() {
 
 static int AllocateShmImportedSymbol(const struct dl_phdr_info *info, size_t size,
 			       void *data) {
-  VReport(2, "Allocate Shadow memory of imported symbols for %s (at %p)\n",
+  VReport(2, "Allocate shadow memory of imported symbols for %s (at %p)\n",
 	  info->dlpi_name, (void *)info->dlpi_addr);
 
   // Address of .dynsym and .dynstr.
@@ -56,7 +56,7 @@ static int AllocateShmImportedSymbol(const struct dl_phdr_info *info, size_t siz
     if (phdr->p_type != PT_DYNAMIC)
       continue;
 
-    VReport(2, "  Found .dynamic section at: 0x%lx\n", phdr->p_vaddr);
+    VReport(3, "  Found .dynamic section at: 0x%lx\n", phdr->p_vaddr);
     Elf64_Dyn *dynamic = (Elf64_Dyn *)(info->dlpi_addr + phdr->p_vaddr);
 
     // Iterate over the .dynamic array to find .dynsym and .dynstr_addr.
@@ -74,7 +74,7 @@ static int AllocateShmImportedSymbol(const struct dl_phdr_info *info, size_t siz
 
   // Return if not .dynsym or .dynstr are not present (unlikely).
   if (!dynsym_addr || !dynstr_addr) {
-    VReport(2, "  No .dynsym\n");
+    VReport(2, "  .dynsym or .dynstr not found... Skipping\n");
     return 0;
   }
 
