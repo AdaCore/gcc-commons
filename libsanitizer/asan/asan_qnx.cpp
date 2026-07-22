@@ -93,6 +93,13 @@ static int AllocateShmImportedSymbol(const struct dl_phdr_info *info, size_t siz
 
     uptr symaddr = (uptr) dlsym(RTLD_NEXT, symname);
     if (!symaddr) {
+      // If the lookup using RTLD_NEXT failed, the sanitizer runtime library is
+      // later in the library search order than the DSO that we are trying to
+      // get the symbol from.
+      symaddr = (uptr) dlsym(RTLD_DEFAULT, symname);
+    }
+
+    if (!symaddr) {
       VReport(3, "  Cannot fetch imported symbol address... Skipping\n");
     } else {
       AllocShadow(MEM_TO_SHADOW(symaddr));
