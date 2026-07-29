@@ -1,0 +1,10 @@
+This folder holds a GCC plugin enabling users to override the Address Sanitizer
+shadow_offset even in cases that -fasan-shadow-offset doesn't allow.
+
+# Usage
+1. In Makefile, adjust `NATIVE_CXX` and `TARGET_CC` to match local configuration.
+   `TARGET_CC` should match the compiler aiming to call this plugin.
+
+2. Build `asan_off.so` with `make`
+
+3. Append `-fplugin=<this_folder>/asan_off.so -fplugin-arg-asan_off-shadow_offset=<offset>` to C/CXX flags used by `TARGET_CC`

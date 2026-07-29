@@ -78,4 +78,9 @@ nodist_toolexeclib_HEADERS = libsanitizer.spec
 
 ## ################################################################
 
+pluginsdir = $(datadir)/gcc-$(gcc_version)/plugins
+install-data-local:
+	@$(mkdir_p) $(DESTDIR)$(pluginsdir)
+	cp -r $(srcdir)/plugins $(DESTDIR)$(pluginsdir)
+
 include $(top_srcdir)/../multilib.am

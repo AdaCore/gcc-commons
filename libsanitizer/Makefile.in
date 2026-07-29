@@ -410,6 +410,7 @@ AM_MAKEFLAGS = \
 
 MAKEOVERRIDES = 
 nodist_toolexeclib_HEADERS = libsanitizer.spec
+plugindir = $(datadir)/gcc-$(gcc_version)/plugin
 MULTISRCTOP = 
 MULTIBUILDTOP = 
 MULTIDIRS = 
@@ -688,7 +689,7 @@ info: info-recursive
 
 info-am:
 
-install-data-am: install-nodist_sanincludeHEADERS
+install-data-am: install-data-local install-nodist_sanincludeHEADERS
 
 install-dvi: install-dvi-recursive
 
@@ -747,9 +748,10 @@ uninstall-am: uninstall-nodist_sanincludeHEADERS \
 	distclean distclean-generic distclean-hdr distclean-libtool \
 	distclean-local distclean-tags dvi dvi-am html html-am info \
 	info-am install install-am install-data install-data-am \
-	install-dvi install-dvi-am install-exec install-exec-am \
-	install-exec-local install-html install-html-am install-info \
-	install-info-am install-man install-nodist_sanincludeHEADERS \
+	install-data-local install-dvi install-dvi-am install-exec \
+	install-exec-am install-exec-local install-html \
+	install-html-am install-info install-info-am install-man \
+	install-nodist_sanincludeHEADERS \
 	install-nodist_toolexeclibHEADERS install-pdf install-pdf-am \
 	install-ps install-ps-am install-strip installcheck \
 	installcheck-am installdirs installdirs-am maintainer-clean \
@@ -761,6 +763,9 @@ uninstall-am: uninstall-nodist_sanincludeHEADERS \
 
 .PRECIOUS: Makefile
 
+install-data-local:
+	@$(mkdir_p) $(DESTDIR)$(plugindir)
+	cp -r $(srcdir)/plugins/asan_off $(DESTDIR)$(plugindir)
 
 # GNU Make needs to see an explicit $(MAKE) variable in the command it
 # runs to enable its job server during parallel builds.  Hence the
