@@ -1,0 +1,5 @@
+This folder holds GCC plugins related to sanitizers.
+
+They aims to be installed as is within "<install_path>/share" since they aren't
+compiled with this particular compiler, they are made to provide compatibility
+with other compilers.
