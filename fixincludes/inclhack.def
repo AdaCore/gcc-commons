@@ -2408,6 +2408,11 @@ fix = {
     c_fix     = gnu_type;
     /* The Solaris 10 headers already define these types correctly.  */
     mach   = '*-*-solaris2.1[0-9]*';
+    /*
+     * Those typedefs are spreaded across multiple headers with
+     * different patterns. So keep QNX valid definitions.
+     */
+    mach   = '*-*-qnx*';
     not_machine = true;
 
     test_text = "typedef long int ptrdiff_t; /* long int */\n"
