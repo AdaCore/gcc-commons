@@ -4737,6 +4737,7 @@ tSCC zGnu_TypesList[] =
  */
 tSCC* apzGnu_TypesMachs[] = {
         "*-*-solaris2.1[0-9]*",
+        "*-*-qnx*",
         (const char*)NULL };
 
 /*
