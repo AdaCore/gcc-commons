@@ -7645,7 +7645,7 @@ store_constructor (tree exp, rtx target, int cleared, poly_int64 size,
 		    value = fold_build2 (BIT_AND_EXPR, type, value, bitsize_mask);
 		  }
 
-		if (BYTES_BIG_ENDIAN)
+		if (reverse ? !BYTES_BIG_ENDIAN : BYTES_BIG_ENDIAN)
 		  value
 		   = fold_build2 (LSHIFT_EXPR, type, value,
 				   build_int_cst (type,
