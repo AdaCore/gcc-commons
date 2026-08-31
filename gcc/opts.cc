@@ -1575,6 +1575,19 @@ void diagnose_options (gcc_options *opts, gcc_options *opts_set,
   /* Disable control-flow altering passes when requested to do so.  */
   if (opts->x_flag_preserve_control_flow)
     {
+      /* Starting with gcc-15 (for GNAT Pro 27), the switch is deprecated
+	 and unlocking requires an environment variable.  */
+      if (getenv ("ENABLE_FPRESERVE_CONTROL_FLOW") == NULL)
+	{
+	  fnotice (stderr,
+		   "-fpreserve-control-flow is deprecated in GNAT Pro 27 \n"
+		   "and will be removed in a subsequent release. Exiting.\n");
+	  fnotice (stderr,
+		   "Set the ENABLE_FPRESERVE_CONTROL_FLOW environment variable \n"
+		   "to unlock in the interim.\n");
+	  exit (FATAL_EXIT_CODE);
+	}
+
       /* -fpreserve-control-flow is supposed to be orthogonal to the
 	 optimization level.  However it is untested at -O2 or above.  */
       if (opts->x_optimize > 1)
