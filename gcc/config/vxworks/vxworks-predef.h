@@ -50,12 +50,13 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 
 #endif /* _VSB_CONFIG_FILE */
 
-/* Some kernel headers use the "inline" keyword unconditionally, which
-   the C compiler would reject with -std=c90 or earlier.  Transpose "inline"
-   tokens as __inline__ if we're compiling C for such a standard in kernel
-   mode.  */
-#if !defined(__cplusplus) && defined(__STDC__) && !defined(__STDC_VERSION__) \
-    && defined(_WRS_KERNEL)
+/* Some kernel headers use the "inline" keyword unconditionally, which the C
+   compiler would reject with for standards earlier than C99.  Transpose
+   "inline" tokens as __inline__ if we're compiling C for such a standard in
+   kernel mode.  */
+#if !defined(__cplusplus) && defined(__STDC__) \
+  && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 199901L)	\
+  && defined(_WRS_KERNEL)
 #define inline __inline__
 #endif
 
