@@ -2802,7 +2802,7 @@ EnumValue
 Enum(live_patching_level) String(inline-clone) Value(LIVE_PATCHING_INLINE_CLONE)
 
 fallocation-dce
-Common Var(flag_allocation_dce) Init(1) Optimization
+Common Var(flag_allocation_dce) Init(0) Optimization
 Tell DCE to remove unused C++ allocations.
 
 flive-range-shrinkage
@@ -3266,7 +3266,7 @@ Common Var(flag_tree_switch_conversion) Optimization
 Perform conversions of switch initializations.
 
 ftree-dce
-Common Var(flag_tree_dce) Optimization
+Common Var(flag_tree_dce) Init(1) Optimization
 Enable SSA dead code elimination optimization on trees.
 
 ftree-dominator-opts

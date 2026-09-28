@@ -10,7 +10,7 @@ main (int argc, char **argv)
   int32x2_t int32x2_b = vreinterpret_s32_u64 (base_b);
 
   /* { dg-error "lane -1 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqrdmulhs_lane_s32 (int32_a, int32x2_b, -1);
+  int32_t tmp0 = vqrdmulhs_lane_s32 (int32_a, int32x2_b, -1);
   /* { dg-error "lane 2 out of range 0 - 1" "" {target *-*-*} 0 } */
-  vqrdmulhs_lane_s32 (int32_a, int32x2_b, 2);
+  int32_t tmp1 = vqrdmulhs_lane_s32 (int32_a, int32x2_b, 2);
 }

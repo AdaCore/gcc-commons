@@ -13404,7 +13404,6 @@ complexity than at @option{-O}.
 -ftree-ch
 -ftree-coalesce-vars
 -ftree-copy-prop
--ftree-dce
 -ftree-dominator-opts
 -ftree-dse
 -ftree-forwprop
@@ -14913,8 +14912,7 @@ move instructions.
 @opindex ftree-dce
 @opindex fno-tree-dce
 @item -ftree-dce
-Perform dead code elimination (DCE) on trees.  This flag is enabled by
-default at @option{-O1} and higher.
+Perform dead code elimination (DCE) on trees.  This flag is enabled by default.
 
 @opindex ftree-builtin-call-dce
 @opindex fno-tree-builtin-call-dce
