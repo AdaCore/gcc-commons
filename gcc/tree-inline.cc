@@ -2614,7 +2614,18 @@ copy_edges_for_bb (basic_block bb, profile_count num, profile_count den,
 	if (old_edge->dest->index == EXIT_BLOCK
 	    && !(flags & (EDGE_TRUE_VALUE|EDGE_FALSE_VALUE|EDGE_FAKE))
 	    && old_edge->dest->aux != EXIT_BLOCK_PTR_FOR_FN (cfun))
-	  flags |= EDGE_FALLTHRU;
+	  {
+	    gimple *stmt;
+	    flags |= EDGE_FALLTHRU;
+
+	    /* If we are preserving the CFG, preserve the location of user
+	       returns of the inlined function.  */
+	    if (flag_preserve_control_flow
+		&& (stmt = *gsi_last_bb (old_edge->src))
+		&& gimple_code (stmt) == GIMPLE_RETURN
+		&& useful_location_p (id->src_cfun, gimple_location (stmt)))
+	      locus = LOCATION_LOCUS (gimple_location (stmt));
+	  }
 
 	new_edge
 	  = make_edge (new_bb, (basic_block) old_edge->dest->aux, flags);
@@ -5423,6 +5434,10 @@ expand_call_inline (basic_block bb, gimple *stmt, copy_body_data *id,
       else
 	gsi_remove (&stmt_gsi, true);
     }
+
+  /* If we are preserving the CFG, preserve the location of the call.  */
+  if (flag_preserve_control_flow && gimple_has_location (stmt))
+    single_succ_edge (bb)->goto_locus = gimple_location (stmt);
 
   if (purge_dead_abnormal_edges)
     bitmap_set_bit (to_purge, return_block->index);

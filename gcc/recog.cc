@@ -43,6 +43,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "tree-pass.h"
 #include "function-abi.h"
 #include "rtl-iter.h"
+#include "flags.h"
 
 #ifndef STACK_POP_CODE
 #if STACK_GROWS_DOWNWARD
@@ -3591,7 +3592,11 @@ split_all_insns (void)
 		     allocation, and there are unlikely to be very many
 		     nops then anyways.  */
 		  if (reload_completed)
+		    {
+		      if (!optimize_cfg && preserve_location_for_nop (insn))
+			emit_insn_after (gen_nop (), insn);
 		      delete_insn_and_edges (insn);
+		    }
 		  if (note)
 		    need_cfg_cleanup = true;
 		}

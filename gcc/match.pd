@@ -8659,17 +8659,20 @@ DEFINE_INT_AND_FLOAT_ROUND_FN (RINT)
     (if (!tree_expr_maybe_nan_p (@0) && !tree_expr_maybe_nan_p (@1))
 	{ constant_boolean_node (true, type); })))
 
-/* bool_var != 0 becomes bool_var.  */
+/* bool_var != 0 becomes bool_var when optimizing CFG, otherwise the operator
+   may have useful location information and thus needs to be preserved.  */
 (simplify
  (ne @0 integer_zerop)
  (if (TREE_CODE (TREE_TYPE (@0)) == BOOLEAN_TYPE
-      && types_match (type, TREE_TYPE (@0)))
+      && types_match (type, TREE_TYPE (@0))
+      && optimize_cfg)
   (non_lvalue @0)))
 /* bool_var == 1 becomes bool_var.  */
 (simplify
  (eq @0 integer_onep)
  (if (TREE_CODE (TREE_TYPE (@0)) == BOOLEAN_TYPE
-      && types_match (type, TREE_TYPE (@0)))
+      && types_match (type, TREE_TYPE (@0))
+      && optimize_cfg)
   (non_lvalue @0)))
 /* Do not handle
    bool_var == 0 becomes !bool_var or

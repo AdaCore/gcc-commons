@@ -28,6 +28,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "gimple.h"
 #include "cfghooks.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "ssa.h"
 #include "cgraph.h"
 #include "gimple-pretty-print.h"
@@ -826,7 +827,9 @@ make_edges_bb (basic_block bb, struct omp_region **pcur_region, int *pomp_index)
     case GIMPLE_RETURN:
       {
 	edge e = make_edge (bb, EXIT_BLOCK_PTR_FOR_FN (cfun), 0);
-	e->goto_locus = gimple_location (last);
+	if (!flag_preserve_control_flow
+	    || useful_location_p (cfun, gimple_location (last)))
+	  e->goto_locus = gimple_location (last);
 	fallthru = false;
       }
       break;
@@ -1379,7 +1382,9 @@ make_goto_expr_edges (basic_block bb)
       tree dest = gimple_goto_dest (goto_t);
       basic_block label_bb = label_to_block (cfun, dest);
       edge e = make_edge (bb, label_bb, EDGE_FALLTHRU);
-      e->goto_locus = gimple_location (goto_t);
+      if (!flag_preserve_control_flow
+	  || useful_location_p (cfun, gimple_location (goto_t)))
+	e->goto_locus = gimple_location (goto_t);
       gsi_remove (&last, true);
       return false;
     }
@@ -1803,7 +1808,8 @@ group_case_labels (void)
 static bool
 gimple_can_merge_blocks_p (basic_block a, basic_block b)
 {
-  gimple *stmt;
+  gimple *stmt_a, *stmt_b;
+  location_t locus;
 
   if (!single_succ_p (a))
     return false;
@@ -1823,22 +1829,25 @@ gimple_can_merge_blocks_p (basic_block a, basic_block b)
 
   /* If A ends by a statement causing exceptions or something similar, we
      cannot merge the blocks.  */
-  stmt = *gsi_last_bb (a);
-  if (stmt && stmt_ends_bb_p (stmt))
+  stmt_a = *gsi_last_bb (a);
+  if (stmt_a && stmt_ends_bb_p (stmt_a))
     return false;
 
   /* Examine the labels at the beginning of B.  */
+  stmt_b = NULL;
   for (gimple_stmt_iterator gsi = gsi_start_bb (b); !gsi_end_p (gsi);
        gsi_next (&gsi))
     {
       tree lab;
-      glabel *label_stmt = dyn_cast <glabel *> (gsi_stmt (gsi));
+      stmt_b = gsi_stmt (gsi);
+      glabel *label_stmt = dyn_cast <glabel *> (stmt_b);
       if (!label_stmt)
 	break;
       lab = gimple_label_label (label_stmt);
 
-      /* Do not remove user forced labels or for -O0 any user labels.  */
-      if (!DECL_ARTIFICIAL (lab) && (!optimize || FORCED_LABEL (lab)))
+      /* Do not remove user forced labels or, when not optimizing CFG, any
+	 user labels.  */
+      if (!DECL_ARTIFICIAL (lab) && (!optimize_cfg || FORCED_LABEL (lab)))
 	return false;
     }
 
@@ -1864,20 +1873,25 @@ gimple_can_merge_blocks_p (basic_block a, basic_block b)
 	return false;
     }
 
-  /* When not optimizing, don't merge if we'd lose goto_locus.  */
-  if (!optimize
-      && single_succ_edge (a)->goto_locus != UNKNOWN_LOCATION)
+  locus = single_succ_edge (a)->goto_locus;
+
+  /* If the edge is the only place in GIMPLE which holds some unique locus,
+     prevent merging the block when not optimizing CFG.  */
+  if (!optimize_cfg && useful_location_p (cfun, locus))
     {
-      location_t goto_locus = single_succ_edge (a)->goto_locus;
-      gimple_stmt_iterator prev, next;
-      prev = gsi_last_nondebug_bb (a);
-      next = gsi_after_labels (b);
-      if (!gsi_end_p (next) && is_gimple_debug (gsi_stmt (next)))
-	gsi_next_nondebug (&next);
-      if ((gsi_end_p (prev)
-	   || gimple_location (gsi_stmt (prev)) != goto_locus)
-	  && (gsi_end_p (next)
-	      || gimple_location (gsi_stmt (next)) != goto_locus))
+      if (!(stmt_a && gimple_location (stmt_a) == locus)
+	  && !(stmt_b && gimple_location (stmt_b) == locus))
+	return false;
+
+      /* If B is the end of function's block, A (most likely) ends with
+	 a user RETURN.  If the function returns a value, there will be
+	 insns in block A with the same locus but they might be optimized
+	 out later, so pretend that the RETURN holds a unique locus.  */
+      if (optimize
+	  && stmt_b
+	  && !VOID_TYPE_P (TREE_TYPE (TREE_TYPE (current_function_decl)))
+	  && LOCATION_LOCUS (gimple_location (stmt_b))
+	     == cfun->function_end_locus)
 	return false;
     }
 
@@ -9941,7 +9955,8 @@ maybe_remove_writeonly_store (gimple_stmt_iterator &gsi, gimple *stmt,
      is volatile.  */
   if (!gimple_store_p (stmt)
       || gimple_has_side_effects (stmt)
-      || optimize_debug)
+      || optimize_debug
+      || !optimize_cfg)
     return false;
 
   tree lhs = get_base_address (gimple_get_lhs (stmt));
@@ -10035,7 +10050,8 @@ execute_fixup_cfg (void)
 	  /* For calls we can simply remove LHS when it is known
 	     to be write-only.  */
 	  if (is_gimple_call (stmt)
-	      && gimple_get_lhs (stmt))
+	      && gimple_get_lhs (stmt)
+	      && optimize_cfg)
 	    {
 	      tree lhs = get_base_address (gimple_get_lhs (stmt));
 

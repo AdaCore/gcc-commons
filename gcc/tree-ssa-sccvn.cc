@@ -25,6 +25,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "rtl.h"
 #include "tree.h"
 #include "gimple.h"
+#include "cfghooks.h"
 #include "ssa.h"
 #include "expmed.h"
 #include "insn-config.h"
@@ -7849,6 +7850,8 @@ eliminate_dom_walker::eliminate_cleanup (bool region_p)
      names there as this confuses the VN machinery.  The stmts ending
      up in to_remove are either stores or simple copies.
      Remove stmts in reverse order to make debug stmt creation possible.  */
+  basic_block last_bb = NULL;
+  location_t last_location = UNKNOWN_LOCATION;
   while (!to_remove.is_empty ())
     {
       bool do_release_defs = true;
@@ -7913,11 +7916,20 @@ eliminate_dom_walker::eliminate_cleanup (bool region_p)
 	}
 
       gimple_stmt_iterator gsi = gsi_for_stmt (stmt);
+      basic_block bb = gsi_bb (gsi);
       if (gimple_code (stmt) == GIMPLE_PHI)
 	remove_phi_node (&gsi, do_release_defs);
       else
 	{
-	  basic_block bb = gimple_bb (stmt);
+	  if (bb != last_bb)
+	    {
+	      last_bb = bb;
+	      last_location = UNKNOWN_LOCATION;
+	    }
+	  if (last_location == UNKNOWN_LOCATION
+	      && useful_location_p (cfun, gimple_location (stmt)))
+	    last_location = gimple_location (stmt);
+
 	  unlink_stmt_vdef (stmt);
 	  if (gsi_remove (&gsi, true))
 	    bitmap_set_bit (need_eh_cleanup, bb->index);
@@ -7926,6 +7938,17 @@ eliminate_dom_walker::eliminate_cleanup (bool region_p)
 	  if (do_release_defs)
 	    release_defs (stmt);
 	}
+
+      /* If we are preserving the control flow and there is no more real insns
+	 in the block, put the last recorded location onto the fallthru edge
+	 to preserve it as well as the debug insns the block may contain.  */
+      edge e;
+      if (flag_preserve_control_flow
+	  && empty_block_p (bb)
+	  && last_location != UNKNOWN_LOCATION
+	  && (e = find_fallthru_edge (bb->succs))
+	  && LOCATION_LOCUS (e->goto_locus) == UNKNOWN_LOCATION)
+	e->goto_locus = last_location;
 
       /* Removing a stmt may expose a forwarder block.  */
       el_todo |= TODO_cleanup_cfg;
@@ -8526,6 +8549,8 @@ process_bb (rpo_elim &avail, basic_block bb,
 
       gimple *last = gsi_stmt (gsi);
       e = NULL;
+      /* If we are preserving the control flow, do not visit edges.  */
+      if (!flag_preserve_control_flow)
       switch (gimple_code (last))
 	{
 	case GIMPLE_SWITCH:

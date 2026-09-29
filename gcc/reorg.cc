@@ -695,7 +695,8 @@ optimize_skip (rtx_jump_insn *insn, vec<rtx_insn *> *delay_list)
   if (next_trial == next_active_insn (JUMP_LABEL_AS_INSN (insn))
       || (next_trial != 0
 	  && simplejump_or_return_p (next_trial)
-	  && JUMP_LABEL (insn) == JUMP_LABEL (next_trial)))
+	  && JUMP_LABEL (insn) == JUMP_LABEL (next_trial)
+	  && !flag_preserve_control_flow))
     {
       if (eligible_for_annul_false (insn, 0, trial, flags))
 	{
@@ -2173,7 +2174,8 @@ fill_simple_delay_slots (bool non_jumps_p)
       rtx_jump_insn *jump_insn;
       if ((jump_insn = dyn_cast <rtx_jump_insn *> (insn))
 	  && simplejump_p (jump_insn)
-	  && slots_filled != slots_to_fill)
+	  && slots_filled != slots_to_fill
+	  && !flag_preserve_control_flow)
 	fill_slots_from_thread (jump_insn, const_true_rtx,
 				next_active_insn (JUMP_LABEL_AS_INSN (insn)),
 				NULL, 1, 1, own_thread_p (JUMP_LABEL (insn),
@@ -3693,9 +3695,12 @@ dbr_schedule (rtx_insn *first)
     {
       fill_simple_delay_slots (true);
       fill_simple_delay_slots (false);
-      if (!targetm.no_speculation_in_delay_slots_p ())
-	fill_eager_delay_slots ();
-      relax_delay_slots (first);
+      if (!flag_preserve_control_flow)
+	{
+	  if (!targetm.no_speculation_in_delay_slots_p ())
+	    fill_eager_delay_slots ();
+	  relax_delay_slots (first);
+	}
     }
 
   /* If we made an end of function label, indicate that it is now

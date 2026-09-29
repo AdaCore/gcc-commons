@@ -69,6 +69,8 @@ along with GCC; see the file COPYING3.	If not see
 #include "recog.h"
 #include "output.h"
 #include "cfgrtl.h"
+#include "flags.h"
+#include "reload.h"
 #include "lra.h"
 #include "lra-int.h"
 
@@ -817,6 +819,10 @@ lra_final_code_change (void)
 	      && REGNO (SET_SRC (pat)) >= FIRST_PSEUDO_REGISTER)
 	    {
 	      lra_invalidate_insn_data (insn);
+
+	      if (!optimize_cfg && preserve_location_for_nop (insn))
+		emit_insn_after (gen_nop (), insn);
+
 	      delete_insn (insn);
 	      continue;
 	    }
@@ -873,6 +879,10 @@ lra_final_code_change (void)
 		 check in LRA, (e.g. insn moving a control register
 		 into itself).  */
 	      lra_invalidate_insn_data (insn);
+
+	      if (!optimize_cfg && preserve_location_for_nop (insn))
+		emit_insn_after (gen_nop (), insn);
+
 	      delete_insn (insn);
 	    }
 	}

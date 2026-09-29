@@ -650,8 +650,7 @@ Objective-C and Objective-C++ Dialects}.
 -fno-toplevel-reorder  -fno-trapping-math  -fno-zero-initialized-in-bss
 -fomit-frame-pointer  -foptimize-crc  -foptimize-sibling-calls
 -fpartial-inlining  -fpeel-loops  -fpredictive-commoning
--fprefetch-loop-arrays
--fprofile-correction
+-fprefetch-loop-arrays -fpreserve-control-flow -fprofile-correction
 -fprofile-use  -fprofile-use=@var{path}  -fprofile-partial-training
 -fprofile-values  -fprofile-reorder-functions
 -freciprocal-math  -free  -frename-registers  -freorder-blocks
@@ -16261,6 +16260,14 @@ create_gcov --binary=your_program.unstripped --profile=perf.data \
 When auto-profile is available inline all relevant functions which was
 inlined in the tran run before reading the profile feedback.  This improves
 context sensitivity of the profile.  Enabled by default.
+
+@opindex fpreserve-control-flow
+@item -fpreserve-control-flow
+Preserve the source-level expressed control flow down to assembly code.
+This typically disables a number of expression folding or phi-node
+optimizations as well as passes like if-conversion, which is useful to
+help inferring source-level condition/decision coverage from object-level
+instruction and branch coverage.  This is not enabled by default.
 @end table
 
 The following options control compiler behavior regarding floating-point

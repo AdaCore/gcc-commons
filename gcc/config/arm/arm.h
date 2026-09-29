@@ -2325,7 +2325,7 @@ extern int making_const_table;
    we're optimizing.  For Thumb-2 check if any IT instructions need
    outputting.  */
 #define FINAL_PRESCAN_INSN(INSN, OPVEC, NOPERANDS)	\
-  if (TARGET_ARM && optimize)				\
+  if (TARGET_ARM && optimize_cfg)				\
     arm_final_prescan_insn (INSN);			\
   else if (TARGET_THUMB2)				\
     thumb2_final_prescan_insn (INSN);			\

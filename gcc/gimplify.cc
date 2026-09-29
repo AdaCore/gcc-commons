@@ -65,6 +65,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "builtins.h"
 #include "stringpool.h"
 #include "attribs.h"
+#include "flags.h"
 #include "asan.h"
 #include "dbgcnt.h"
 #include "omp-offload.h"
@@ -5692,7 +5693,7 @@ gimplify_cond_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
       /* For -O0 avoid this optimization if the COND_EXPR and GOTO_EXPR
 	 have different locations, otherwise we end up with incorrect
 	 location information on the branches.  */
-      && (optimize
+      && (optimize_cfg
 	  || !EXPR_HAS_LOCATION (expr)
 	  || !rexpr_has_location (label_true)
 	  || EXPR_LOCATION (expr) == rexpr_location (label_true)))
