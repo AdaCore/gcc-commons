@@ -50,6 +50,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "memmodel.h"
 #include "emit-rtl.h"
 #include "cfgrtl.h"
+#include "rtlhash.h"
 #include "cfganal.h"
 #include "cfgbuild.h"
 #include "cfgcleanup.h"
@@ -2181,11 +2182,101 @@ commit_one_edge_insertion (edge e)
     find_sub_basic_blocks (bb);
 }
 
-/* Update the CFG for all queued instructions.  */
+/* Helper functions for the hash table of edges.  */
+
+#define EDGE_TABLE_SIZE  32  /* rough size of the table */
+#define EDGE_TO_SPLIT    (EDGE_ALL_FLAGS + 1)
+#define EDGE_TO_REDIRECT (EDGE_TO_SPLIT << 1)
+
+struct edge_hasher : nofree_ptr_hash <edge_def>
+{
+  static inline hashval_t hash (edge);
+  static bool equal (edge, edge);
+};
+
+inline hashval_t
+edge_hasher::hash (edge e)
+{
+  return (hashval_t) (intptr_t) e->aux;
+}
+
+bool
+edge_hasher::equal (edge e1, edge e2)
+{
+  rtx_insn *insn1, *insn2;
+
+  for (insn1 = e1->insns.r, insn2 = e2->insns.r;
+       insn1 && insn2;
+       insn1 = next_nonnote_nondebug_insn (insn1),
+       insn2 = next_nonnote_nondebug_insn (insn2))
+    {
+      if (!INSN_P (insn1) || GET_CODE (PATTERN (insn1)) != SET)
+	return false;
+
+      if (!INSN_P (insn2) || GET_CODE (PATTERN (insn2)) != SET)
+	return false;
+
+      if (!rtx_equal_p (PATTERN (insn1), PATTERN (insn2)))
+	return false;
+
+      if (INSN_LOCATION (insn1) != INSN_LOCATION (insn2))
+	return false;
+    }
+
+  if (insn1 || insn2)
+    return false;
+
+  return true;
+}
+
+/* Return the hash value for edge E.  */
+
+static hashval_t
+hash_edge (edge e)
+{
+  inchash::hash hstate;
+  rtx_insn *insn;
+
+  for (insn = e->insns.r; insn; insn = next_nonnote_nondebug_insn (insn))
+    if (INSN_P (insn) && GET_CODE (PATTERN (insn)) == SET)
+      inchash::add_rtx (PATTERN (insn), hstate);
+    else
+      {
+	/* Bail out with a stable hash value.  */
+	hstate.add_int (e->src->index);
+	break;
+      }
+
+  return hstate.end ();
+}
+
+/* Callback for table traversal.  Split the edges marked as such.  */
+
+int
+split_edges (edge *slot, void *)
+{
+  edge e = *slot;
+
+  if (e->flags & EDGE_TO_SPLIT)
+    {
+      rtx_insn *insns = e->insns.r;
+      basic_block bb;
+
+      e->insns.r = NULL;
+      e->flags &= ~EDGE_TO_SPLIT;
+      e->aux = NULL;
+      bb = split_edge (e);
+      gcc_assert (single_pred_edge (bb) == e);
+      single_succ_edge (bb)->insns.r = insns;
+    }
+
+  return 1;
+}
 
 void
 commit_edge_insertions (void)
 {
+  hash_table<edge_hasher> edge_htab (EDGE_TABLE_SIZE);
   basic_block bb;
 
   /* Optimization passes that invoke this routine can cause hot blocks
@@ -2196,9 +2287,73 @@ commit_edge_insertions (void)
      which will be done by fixup_partitions.  */
   fixup_partitions ();
 
-  if (!currently_expanding_to_rtl)
+   /* For each basic block, the incoming edges are hashed based on the queue
+     of instructions inserted on them.  When two edges are found equivalent,
+     we split the first, push the instructions onto the new fallthrough edge
+     and redirect the second one to the new basic block.  This will avoid
+     creating duplicate basic blocks when the instructions are inserted in
+     the RTL stream.  */
+  if (currently_expanding_to_rtl)
+    FOR_BB_BETWEEN (bb, ENTRY_BLOCK_PTR_FOR_FN (cfun),
+		    EXIT_BLOCK_PTR_FOR_FN (cfun), next_bb)
+      {
+	edge e;
+	edge_iterator ei;
+
+	FOR_EACH_EDGE (e, ei, bb->preds)
+	  if (e->insns.r
+	      && (e->flags & EDGE_ABNORMAL) == 0
+	      && edge_htab.elements () < EDGE_TABLE_SIZE)
+	    {
+	      hashval_t hash = hash_edge (e);
+	      edge *slot = edge_htab.find_slot_with_hash (e, hash, INSERT);
+
+	      if (*slot)
+		{
+		  /* We have found an edge with the same insns.  Point E to
+		     it and mark both edges for later processing.  */
+		  e->flags |= EDGE_TO_REDIRECT;
+		  e->aux = *slot;
+		  (*slot)->flags |= EDGE_TO_SPLIT;
+		}
+	      else
+		{
+		  /* We haven't found any edge.  Save the hash value and
+		     insert E in the hash table.  */
+		  e->aux = (void *) (intptr_t) hash;
+		  *slot = e;
+		}
+	    }
+
+	if (edge_htab.elements () == 0)
+	  continue;
+
+	/* We can't split and redirect in one go because redirecting can
+	   reorder the edges and the target of a redirected edge needs to
+	   have been already split.  */
+	edge_htab.traverse_noresize <void *, split_edges> (NULL);
+
+	for (ei = ei_start (bb->preds); (e = ei_safe_edge (ei)); )
+	  if (e->flags & EDGE_TO_REDIRECT)
+	    {
+	      basic_block dest = ((edge)e->aux)->dest;
+	      e->insns.r = NULL;
+	      e->flags &= ~EDGE_TO_REDIRECT;
+	      e->aux = NULL;
+	      redirect_edge_and_branch_force (e, dest);
+	    }
+	  else
+	    {
+	      e->aux = NULL;
+	      ei_next (&ei);
+	    }
+
+	edge_htab.empty ();
+      }
+  else
     checking_verify_flow_info ();
 
+  /* Now we can proceed with the actual insertion in the RTL stream.  */
   FOR_BB_BETWEEN (bb, ENTRY_BLOCK_PTR_FOR_FN (cfun),
 		  EXIT_BLOCK_PTR_FOR_FN (cfun), next_bb)
     {
