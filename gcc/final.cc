@@ -2418,6 +2418,12 @@ final_scan_insn_1 (rtx_insn *insn, FILE *file, int optimize_p ATTRIBUTE_UNUSED,
 	    }
 	  break;
 
+	case NOTE_INSN_CODE_LOCATION:
+	  if (!DECL_IGNORED_P (current_function_decl)
+	      && notice_source_line (insn, NULL))
+	    goto output_source_line;
+	  break;
+
 	default:
 	  gcc_unreachable ();
 	  break;
@@ -3028,6 +3034,21 @@ notice_source_line (rtx_insn *insn, bool *is_stmt)
       columnnum = xloc.column;
       discriminator = compute_discriminator (loc);
       force_source_line = true;
+    }
+  else if (NOTE_P (insn) && NOTE_KIND (insn) == NOTE_INSN_CODE_LOCATION)
+    {
+      location_t loc = NOTE_CODE_LOCATION (insn);
+      expanded_location xloc = expand_location (loc);
+      if (xloc.line == 0)
+	{
+	  gcc_checking_assert (LOCATION_LOCUS (loc) == UNKNOWN_LOCATION
+			       || LOCATION_LOCUS (loc) == BUILTINS_LOCATION);
+	  return false;
+	}
+      filename = xloc.file;
+      linenum = xloc.line;
+      columnnum = xloc.column;
+      discriminator = compute_discriminator (loc);
     }
   else if (override_filename)
     {
