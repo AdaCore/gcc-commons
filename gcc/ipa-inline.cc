@@ -427,6 +427,18 @@ can_inline_edge_p (struct cgraph_edge *e, bool report,
       e->inline_failed = CIF_UNSPECIFIED;
       inlinable = false;
     }
+  /* If we are preserving the CFG, don't inline if source location
+     information from the callee would be lost in the caller.  */
+  else if (flag_preserve_control_flow
+	   && (DECL_IGNORED_P (caller->decl) || caller->thunk)
+	   && !DECL_IGNORED_P (callee->decl)
+	   && !(DECL_DISREGARD_INLINE_LIMITS (callee->decl)
+		&& lookup_attribute ("always_inline",
+				     DECL_ATTRIBUTES (callee->decl))))
+    {
+      e->inline_failed = CIF_UNSPECIFIED;
+      inlinable = false;
+    }
   /* Check compatibility of target optimization options.  */
   else if (!targetm.target_option.can_inline_p (caller->decl,
 						callee->decl))

@@ -2626,6 +2626,10 @@ fprefetch-loop-arrays
 Common Var(flag_prefetch_loop_arrays) Init(-1) Optimization
 Generate prefetch instructions, if available, for arrays in loops.
 
+fpreserve-control-flow
+Common Var(flag_preserve_control_flow) Init(0)
+Preserve source-level control flow as much as possible.
+
 fprofile
 Common Var(profile_flag)
 Enable basic program profiling code.

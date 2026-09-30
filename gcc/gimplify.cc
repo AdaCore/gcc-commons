@@ -65,6 +65,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "builtins.h"
 #include "stringpool.h"
 #include "attribs.h"
+#include "flags.h"
 #include "asan.h"
 #include "dbgcnt.h"
 #include "omp-offload.h"
@@ -5024,6 +5025,43 @@ gimplify_call_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
   return ret;
 }
 
+/* Return the location to be used for T during gimplification.
+
+   This is a kludge to accommodate the -fdump-scos switch.  It expects
+   conditional branches to have the location of the predicate while
+   they naturally have the location of the conditional expression.  */
+
+static inline location_t
+adjusted_expr_location (tree t)
+{
+  if (TREE_CODE (t) == COND_EXPR
+      && EXPR_HAS_LOCATION (COND_EXPR_COND (t))
+      && !flag_analyzer)
+    t = COND_EXPR_COND (t);
+  return EXPR_LOCATION (t);
+}
+
+static inline location_t
+adjusted_rexpr_location (tree t)
+{
+  if (TREE_CODE (t) != STATEMENT_LIST)
+    return adjusted_expr_location (t);
+
+  tree_stmt_iterator i = tsi_start (t);
+
+  bool found = false;
+  while (!tsi_end_p (i) && TREE_CODE (tsi_stmt (i)) == DEBUG_BEGIN_STMT)
+    {
+      found = true;
+      tsi_next (&i);
+    }
+
+  if (!found || !tsi_one_before_end_p (i))
+    return adjusted_expr_location (t);
+
+  return adjusted_rexpr_location (tsi_stmt (i));
+}
+
 /* Handle shortcut semantics in the predicate operand of a COND_EXPR by
    rewriting it into multiple COND_EXPRs, and possibly GOTO_EXPRs.
 
@@ -5373,7 +5411,7 @@ shortcut_cond_expr (tree expr, unsigned condition_uid)
 	  tree last = expr_last (expr);
 	  t = build_and_jump (&end_label);
 	  if (rexpr_has_location (last))
-	    SET_EXPR_LOCATION (t, rexpr_location (last));
+	    SET_EXPR_LOCATION (t, adjusted_rexpr_location (last));
 	  append_to_statement_list (t, &expr);
 	}
       if (emit_false)
@@ -5627,11 +5665,13 @@ gimplify_cond_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
       /* Build the new then clause, `tmp = then_;'.  But don't build the
 	 assignment if the value is void; in C++ it can be if it's a throw.  */
       if (!VOID_TYPE_P (TREE_TYPE (then_)))
-	TREE_OPERAND (expr, 1) = build2 (INIT_EXPR, type, tmp, then_);
+	TREE_OPERAND (expr, 1) = build2_loc (EXPR_LOCATION (then_),
+					     INIT_EXPR, type, tmp, then_);
 
       /* Similarly, build the new else clause, `tmp = else_;'.  */
       if (!VOID_TYPE_P (TREE_TYPE (else_)))
-	TREE_OPERAND (expr, 2) = build2 (INIT_EXPR, type, tmp, else_);
+	TREE_OPERAND (expr, 2) = build2_loc (EXPR_LOCATION (else_),
+					     INIT_EXPR, type, tmp, else_);
 
       TREE_TYPE (expr) = void_type_node;
       recalculate_side_effects (expr);
@@ -5647,6 +5687,7 @@ gimplify_cond_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
   STRIP_TYPE_NOPS (TREE_OPERAND (expr, 0));
   if (TREE_CODE (TREE_OPERAND (expr, 0)) == COMPOUND_EXPR)
     gimplify_compound_expr (&TREE_OPERAND (expr, 0), pre_p, true);
+  loc = adjusted_expr_location (expr);
 
   /* Make sure the condition has BOOLEAN_TYPE.  */
   TREE_OPERAND (expr, 0) = gimple_boolify (TREE_OPERAND (expr, 0));
@@ -5692,7 +5733,7 @@ gimplify_cond_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
       /* For -O0 avoid this optimization if the COND_EXPR and GOTO_EXPR
 	 have different locations, otherwise we end up with incorrect
 	 location information on the branches.  */
-      && (optimize
+      && (optimize_cfg
 	  || !EXPR_HAS_LOCATION (expr)
 	  || !rexpr_has_location (label_true)
 	  || EXPR_LOCATION (expr) == rexpr_location (label_true)))
@@ -5730,7 +5771,7 @@ gimplify_cond_expr (tree *expr_p, gimple_seq *pre_p, fallback_t fallback)
 				 &arm2);
   cond_stmt = gimple_build_cond (pred_code, arm1, arm2, label_true,
 				 label_false);
-  gimple_set_location (cond_stmt, EXPR_LOCATION (expr));
+  gimple_set_location (cond_stmt, loc);
   gimple_associate_condition_with_expr (cfun, cond_stmt, cond_uid);
   copy_warning (cond_stmt, COND_EXPR_COND (expr));
   gimplify_seq_add_stmt (&seq, cond_stmt);
@@ -20365,9 +20406,8 @@ gimplify_expr (tree *expr_p, gimple_seq *pre_p, gimple_seq *post_p,
   post_last_gsi = gsi_last (*post_p);
 
   saved_location = input_location;
-  if (save_expr != error_mark_node
-      && EXPR_HAS_LOCATION (*expr_p))
-    input_location = EXPR_LOCATION (*expr_p);
+  if (save_expr != error_mark_node && EXPR_HAS_LOCATION (save_expr))
+    input_location = adjusted_expr_location (save_expr);
 
   /* Loop over the specific gimplifiers until the toplevel node
      remains the same.  */
@@ -20869,10 +20909,10 @@ gimplify_expr (tree *expr_p, gimple_seq *pre_p, gimple_seq *post_p,
 				     TREE_CODE (*expr_p) == TRY_FINALLY_EXPR
 				     ? GIMPLE_TRY_FINALLY
 				     : GIMPLE_TRY_CATCH);
-	    if (EXPR_HAS_LOCATION (save_expr))
-	      gimple_set_location (try_, EXPR_LOCATION (save_expr));
-	    else if (LOCATION_LOCUS (saved_location) != UNKNOWN_LOCATION)
+	    if (LOCATION_LOCUS (saved_location) != UNKNOWN_LOCATION)
 	      gimple_set_location (try_, saved_location);
+	    else
+	      gimple_set_location (try_, EXPR_LOCATION (save_expr));
 	    if (TREE_CODE (*expr_p) == TRY_CATCH_EXPR)
 	      gimple_try_set_catch_is_cleanup (try_,
 					       TRY_CATCH_IS_CLEANUP (*expr_p));

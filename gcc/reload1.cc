@@ -32,6 +32,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "regs.h"
 #include "ira.h"
 #include "recog.h"
+#include "flags.h"
 
 #include "rtl-error.h"
 #include "expr.h"
@@ -673,6 +674,72 @@ static int failure;
 /* Temporary array of pseudo-register number.  */
 static int *temp_pseudo_reg_arr;
 
+/* Return true if the location of the no-op INSN needs to be preserved.
+
+   Reload can create no-op moves (moves between the same hard register) as
+   a final result of register allocation.  Since this is a global pass, we
+   may need to preserve specific locations if we want to preserve the CFG.  */
+
+bool
+preserve_location_for_nop (rtx_insn *insn)
+{
+  if (!INSN_HAS_LOCATION (insn))
+    return false;
+
+  if (DECL_IGNORED_P (current_function_decl))
+    return false;
+
+  basic_block bb = BLOCK_FOR_INSN (insn);
+  if (insn == BB_END (bb))
+    {
+      /* If the block has more than one successor, this means that the insn
+	 was added very late and the CFG not updated, so just remove it.  */
+      if (!single_succ_p (bb))
+	return false;
+
+      /* Preserve the location of edges.  */
+      if (INSN_LOCATION (insn) == single_succ_edge (bb)->goto_locus)
+	return true;
+    }
+
+  /* Preserve the location of final debug insns.  */
+  if (insn == BB_END (bb)
+      || (JUMP_P (BB_END (bb))
+	  && INSN_LOCATION (BB_END (bb)) != INSN_LOCATION (insn)
+	  && insn == prev_nonnote_insn (BB_END (bb))))
+    {
+      rtx_insn *prev = prev_nonnote_insn (insn);
+      if (prev
+	  && DEBUG_INSN_P (prev)
+	  && BLOCK_FOR_INSN (prev) == bb
+	  && INSN_LOCATION (prev) == INSN_LOCATION (insn))
+	return true;
+    }
+
+  /* Preserve the location of SSA fixups generated during expansion.  */
+  if (JUMP_P (BB_END (bb))
+      && !INSN_HAS_LOCATION (BB_END (bb))
+      && insn == prev_nonnote_nondebug_insn_bb (BB_END (bb))
+      && prev_nonnote_nondebug_insn_bb (insn) == NULL_RTX)
+    return true;
+
+  /* Preserve the location of user returns.  */
+  if (GET_CODE (PATTERN (insn)) == SET)
+    {
+      rtx dest = SET_DEST (PATTERN (insn));
+      if (REG_P (dest)
+	  && REG_EXPR (dest)
+	  && known_eq (REG_OFFSET (dest), 0)
+	  && (REG_EXPR (dest) == DECL_RESULT (current_function_decl)
+	      || (crtl->return_rtx
+		  && REG_P (crtl->return_rtx)
+		  && REGNO (dest) == REGNO (crtl->return_rtx))))
+	return true;
+    }
+
+  return false;
+}
+
 /* If a pseudo has no hard reg, delete the insns that made the equivalence.
    If that insn didn't set the register (i.e., it copied the register to
    memory), just delete that insn instead of the equivalencing insn plus
@@ -1216,6 +1283,9 @@ reload (rtx_insn *first, int global)
 	    && (REGNO (SET_SRC (PATTERN (insn)))
 		== REGNO (SET_DEST (PATTERN (insn)))))
 	  {
+	    if (!optimize_cfg && preserve_location_for_nop (insn))
+	      emit_insn_after (gen_nop (), insn);
+
 	    delete_insn (insn);
 	    continue;
 	  }

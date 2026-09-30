@@ -50,6 +50,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "memmodel.h"
 #include "emit-rtl.h"
 #include "cfgrtl.h"
+#include "rtlhash.h"
 #include "cfganal.h"
 #include "cfgbuild.h"
 #include "cfgcleanup.h"
@@ -60,6 +61,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "expr.h"
 #include "cfgloop.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "print-rtl.h"
 #include "rtl-iter.h"
 #include "gimplify.h"
@@ -814,27 +816,19 @@ loc_equal (location_t loc1, location_t loc2)
 }
 
 /* Return true if the single edge between blocks A and B is the only place
-   in RTL which holds some unique locus.  */
+   in RTL which holds some unique locus.  If SKIP_A is true, we don't look
+   into block A itself.  */
 
-static bool
-unique_locus_on_edge_between_p (basic_block a, basic_block b)
+bool
+unique_locus_on_edge_between_p (basic_block a, basic_block b, bool skip_a)
 {
   const location_t goto_locus = EDGE_SUCC (a, 0)->goto_locus;
   rtx_insn *insn, *end;
 
-  if (LOCATION_LOCUS (goto_locus) == UNKNOWN_LOCATION)
+  if (!useful_location_p (cfun, goto_locus))
     return false;
 
-  /* First scan block A backward.  */
-  insn = BB_END (a);
-  end = PREV_INSN (BB_HEAD (a));
-  while (insn != end && (!NONDEBUG_INSN_P (insn) || !INSN_HAS_LOCATION (insn)))
-    insn = PREV_INSN (insn);
-
-  if (insn != end && loc_equal (INSN_LOCATION (insn), goto_locus))
-    return false;
-
-  /* Then scan block B forward.  */
+  /* First scan block B forward.  */
   insn = BB_HEAD (b);
   if (insn)
     {
@@ -847,6 +841,52 @@ unique_locus_on_edge_between_p (basic_block a, basic_block b)
 	return false;
     }
 
+  /* If optimization is enabled, things may be moved around so also scan the
+     single successor of block B (if any) forward.  */
+  if (optimize && single_succ_p (b))
+    {
+      basic_block c = single_succ (b);
+
+      /* If B is the end of function's extended block, A (most likely) ends
+	 with a user RETURN.  If the function returns a value, there will be
+	 insns in block A with the same locus, but they might be optimized
+	 out later, so pretend that the RETURN holds a unique locus.  */
+      if (insn
+	  && INSN_P (insn)
+	  && GET_CODE (PATTERN (insn)) != USE
+	  && LOCATION_LOCUS (INSN_LOCATION (insn)) == cfun->function_end_locus
+	  && (c == EXIT_BLOCK_PTR_FOR_FN (cfun)
+	      || (single_succ_p (c)
+		  && single_succ (c) == EXIT_BLOCK_PTR_FOR_FN (cfun))))
+	return true;
+
+      if (c != EXIT_BLOCK_PTR_FOR_FN (cfun))
+	{
+	  insn = BB_HEAD (c);
+	  end = NEXT_INSN (BB_END (c));
+
+	  while (insn != end && !NONDEBUG_INSN_P (insn))
+	    insn = NEXT_INSN (insn);
+
+	  if (insn != end && INSN_HAS_LOCATION (insn)
+	      && loc_equal (INSN_LOCATION (insn), goto_locus))
+	    return false;
+	}
+    }
+
+  /* Then scan block A backward.  */
+  if (!skip_a)
+    {
+      insn = BB_END (a);
+      end = PREV_INSN (BB_HEAD (a));
+      while (insn != end
+	     && (!NONDEBUG_INSN_P (insn) || !INSN_HAS_LOCATION (insn)))
+	insn = PREV_INSN (insn);
+
+      if (insn != end && loc_equal (INSN_LOCATION (insn), goto_locus))
+	return false;
+    }
+
   return true;
 }
 
@@ -856,7 +896,7 @@ unique_locus_on_edge_between_p (basic_block a, basic_block b)
 static void
 emit_nop_for_unique_locus_between (basic_block a, basic_block b)
 {
-  if (!unique_locus_on_edge_between_p (a, b))
+  if (!unique_locus_on_edge_between_p (a, b, false))
     return;
 
   BB_END (a) = emit_insn_after_noloc (gen_nop (), BB_END (a), a);
@@ -935,9 +975,9 @@ rtl_merge_blocks (basic_block a, basic_block b)
   BB_HEAD (b) = b_empty ? NULL : b_head;
   delete_insn_chain (del_first, del_last, true);
 
-  /* If not optimizing, preserve the locus of the single edge between
+  /* If not optimizing CFG, preserve the locus of the single edge between
      blocks A and B if necessary by emitting a nop.  */
-  if (!optimize
+  if (!optimize_cfg
       && !forward_edge_locus
       && !DECL_IGNORED_P (current_function_decl))
     {
@@ -2142,11 +2182,101 @@ commit_one_edge_insertion (edge e)
     find_sub_basic_blocks (bb);
 }
 
-/* Update the CFG for all queued instructions.  */
+/* Helper functions for the hash table of edges.  */
+
+#define EDGE_TABLE_SIZE  32  /* rough size of the table */
+#define EDGE_TO_SPLIT    (EDGE_ALL_FLAGS + 1)
+#define EDGE_TO_REDIRECT (EDGE_TO_SPLIT << 1)
+
+struct edge_hasher : nofree_ptr_hash <edge_def>
+{
+  static inline hashval_t hash (edge);
+  static bool equal (edge, edge);
+};
+
+inline hashval_t
+edge_hasher::hash (edge e)
+{
+  return (hashval_t) (intptr_t) e->aux;
+}
+
+bool
+edge_hasher::equal (edge e1, edge e2)
+{
+  rtx_insn *insn1, *insn2;
+
+  for (insn1 = e1->insns.r, insn2 = e2->insns.r;
+       insn1 && insn2;
+       insn1 = next_nonnote_nondebug_insn (insn1),
+       insn2 = next_nonnote_nondebug_insn (insn2))
+    {
+      if (!INSN_P (insn1) || GET_CODE (PATTERN (insn1)) != SET)
+	return false;
+
+      if (!INSN_P (insn2) || GET_CODE (PATTERN (insn2)) != SET)
+	return false;
+
+      if (!rtx_equal_p (PATTERN (insn1), PATTERN (insn2)))
+	return false;
+
+      if (INSN_LOCATION (insn1) != INSN_LOCATION (insn2))
+	return false;
+    }
+
+  if (insn1 || insn2)
+    return false;
+
+  return true;
+}
+
+/* Return the hash value for edge E.  */
+
+static hashval_t
+hash_edge (edge e)
+{
+  inchash::hash hstate;
+  rtx_insn *insn;
+
+  for (insn = e->insns.r; insn; insn = next_nonnote_nondebug_insn (insn))
+    if (INSN_P (insn) && GET_CODE (PATTERN (insn)) == SET)
+      inchash::add_rtx (PATTERN (insn), hstate);
+    else
+      {
+	/* Bail out with a stable hash value.  */
+	hstate.add_int (e->src->index);
+	break;
+      }
+
+  return hstate.end ();
+}
+
+/* Callback for table traversal.  Split the edges marked as such.  */
+
+int
+split_edges (edge *slot, void *)
+{
+  edge e = *slot;
+
+  if (e->flags & EDGE_TO_SPLIT)
+    {
+      rtx_insn *insns = e->insns.r;
+      basic_block bb;
+
+      e->insns.r = NULL;
+      e->flags &= ~EDGE_TO_SPLIT;
+      e->aux = NULL;
+      bb = split_edge (e);
+      gcc_assert (single_pred_edge (bb) == e);
+      single_succ_edge (bb)->insns.r = insns;
+    }
+
+  return 1;
+}
 
 void
 commit_edge_insertions (void)
 {
+  hash_table<edge_hasher> edge_htab (EDGE_TABLE_SIZE);
   basic_block bb;
 
   /* Optimization passes that invoke this routine can cause hot blocks
@@ -2157,9 +2287,73 @@ commit_edge_insertions (void)
      which will be done by fixup_partitions.  */
   fixup_partitions ();
 
-  if (!currently_expanding_to_rtl)
+   /* For each basic block, the incoming edges are hashed based on the queue
+     of instructions inserted on them.  When two edges are found equivalent,
+     we split the first, push the instructions onto the new fallthrough edge
+     and redirect the second one to the new basic block.  This will avoid
+     creating duplicate basic blocks when the instructions are inserted in
+     the RTL stream.  */
+  if (currently_expanding_to_rtl)
+    FOR_BB_BETWEEN (bb, ENTRY_BLOCK_PTR_FOR_FN (cfun),
+		    EXIT_BLOCK_PTR_FOR_FN (cfun), next_bb)
+      {
+	edge e;
+	edge_iterator ei;
+
+	FOR_EACH_EDGE (e, ei, bb->preds)
+	  if (e->insns.r
+	      && (e->flags & EDGE_ABNORMAL) == 0
+	      && edge_htab.elements () < EDGE_TABLE_SIZE)
+	    {
+	      hashval_t hash = hash_edge (e);
+	      edge *slot = edge_htab.find_slot_with_hash (e, hash, INSERT);
+
+	      if (*slot)
+		{
+		  /* We have found an edge with the same insns.  Point E to
+		     it and mark both edges for later processing.  */
+		  e->flags |= EDGE_TO_REDIRECT;
+		  e->aux = *slot;
+		  (*slot)->flags |= EDGE_TO_SPLIT;
+		}
+	      else
+		{
+		  /* We haven't found any edge.  Save the hash value and
+		     insert E in the hash table.  */
+		  e->aux = (void *) (intptr_t) hash;
+		  *slot = e;
+		}
+	    }
+
+	if (edge_htab.elements () == 0)
+	  continue;
+
+	/* We can't split and redirect in one go because redirecting can
+	   reorder the edges and the target of a redirected edge needs to
+	   have been already split.  */
+	edge_htab.traverse_noresize <void *, split_edges> (NULL);
+
+	for (ei = ei_start (bb->preds); (e = ei_safe_edge (ei)); )
+	  if (e->flags & EDGE_TO_REDIRECT)
+	    {
+	      basic_block dest = ((edge)e->aux)->dest;
+	      e->insns.r = NULL;
+	      e->flags &= ~EDGE_TO_REDIRECT;
+	      e->aux = NULL;
+	      redirect_edge_and_branch_force (e, dest);
+	    }
+	  else
+	    {
+	      e->aux = NULL;
+	      ei_next (&ei);
+	    }
+
+	edge_htab.empty ();
+      }
+  else
     checking_verify_flow_info ();
 
+  /* Now we can proceed with the actual insertion in the RTL stream.  */
   FOR_BB_BETWEEN (bb, ENTRY_BLOCK_PTR_FOR_FN (cfun),
 		  EXIT_BLOCK_PTR_FOR_FN (cfun), next_bb)
     {
@@ -4156,8 +4350,8 @@ fixup_reorder_chain (void)
     }
 
   /* Ensure goto_locus from edges has some instructions with that locus in RTL
-     when not optimizing.  */
-  if (!optimize && !DECL_IGNORED_P (current_function_decl))
+     when not optimizing CFG.  */
+  if (!optimize_cfg && !DECL_IGNORED_P (current_function_decl))
     FOR_EACH_BB_FN (bb, cfun)
       {
         edge e;
@@ -4928,9 +5122,9 @@ cfg_layout_merge_blocks (basic_block a, basic_block b)
     try_redirect_by_replacing_jump (EDGE_SUCC (a, 0), b, true);
   gcc_assert (!JUMP_P (BB_END (a)));
 
-  /* If not optimizing, preserve the locus of the single edge between
+  /* If not optimizing CFG, preserve the locus of the single edge between
      blocks A and B if necessary by emitting a nop.  */
-  if (!optimize
+  if (!optimize_cfg
       && !forward_edge_locus
       && !DECL_IGNORED_P (current_function_decl))
     emit_nop_for_unique_locus_between (a, b);

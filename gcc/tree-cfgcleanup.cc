@@ -26,6 +26,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "gimple.h"
 #include "cfghooks.h"
 #include "tree-pass.h"
+#include "flags.h"
 #include "ssa.h"
 #include "diagnostic-core.h"
 #include "fold-const.h"
@@ -524,8 +525,8 @@ maybe_remove_forwarder_block (basic_block bb, bool can_split = false)
       if (e->src == ENTRY_BLOCK_PTR_FOR_FN (cfun) || (e->flags & EDGE_EH))
 	return false;
       /* If goto_locus of any of the edges differs, prevent removing
-	 the forwarder block when not optimizing.  */
-      else if (!optimize
+	 the forwarder block when not optimizing CFG.  */
+      else if (!optimize_cfg
 	       && (LOCATION_LOCUS (e->goto_locus) != UNKNOWN_LOCATION
 		   || LOCATION_LOCUS (locus) != UNKNOWN_LOCATION)
 	       && e->goto_locus != locus)
@@ -589,7 +590,7 @@ maybe_remove_forwarder_block (basic_block bb, bool can_split = false)
 	  if (DECL_NONLOCAL (gimple_label_label (as_a <glabel *> (stmt)))
 	      || EH_LANDING_PAD_NR (gimple_label_label (as_a <glabel *> (stmt))))
 	    return false;
-	  if (!optimize
+	  if (!optimize_cfg
 	      && (gimple_has_location (stmt)
 		  || LOCATION_LOCUS (locus) != UNKNOWN_LOCATION)
 	      && gimple_location (stmt) != locus)
@@ -1448,9 +1449,9 @@ execute_cleanup_cfg_post_optimizing (void)
   if (group_case_labels () && cleanup_tree_cfg ())
     todo |= TODO_update_ssa;
 
-  /* When optimizing undo the merging of forwarder blocks
+  /* When optimizing CFG, undo the merging of forwarder blocks
      that phis for better out of ssa expansion.  */
-  if (optimize)
+  if (optimize_cfg)
     make_forwarders_with_degenerate_phis (cfun, true);
 
   /* Make sure todo does not have cleanup cfg as we don't want

@@ -1025,8 +1025,13 @@ insert_phi_nodes_for (tree var, bitmap phi_insertion_points, bool update_p)
 	    {
 	      gimple *note = gimple_build_debug_bind (tracked_var,
 						      PHI_RESULT (phi),
-						     phi);
+						      phi);
 	      gimple_stmt_iterator si = gsi_after_labels (bb);
+	      gimple *stmt = gsi_stmt (si);
+	      if (stmt
+		  && !is_gimple_debug (stmt)
+		  && gimple_has_location (stmt))
+		gimple_set_location (note, gimple_location (stmt));
 	      gsi_insert_before (&si, note, GSI_SAME_STMT);
 	    }
 	}
