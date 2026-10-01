@@ -2283,7 +2283,7 @@ final_scan_insn_1 (rtx_insn *insn, FILE *file, int optimize_p ATTRIBUTE_UNUSED,
 	      *seen |= SEEN_EMITTED;
 	      /* Do not force a source line if there will be one emitted for
 		 the body of the function by a subsequent instruction.  */
-	      if (!source_line_in_body (NEXT_INSN (insn)))
+	      if (!NEXT_INSN (insn) || !source_line_in_body (NEXT_INSN (insn)))
 		force_source_line = true;
 	    }
 	  else
@@ -2322,7 +2322,7 @@ final_scan_insn_1 (rtx_insn *insn, FILE *file, int optimize_p ATTRIBUTE_UNUSED,
 	      *seen |= SEEN_EMITTED;
 	      /* Do not force a source line if there will be one emitted for
 		 the body of the function by a subsequent instruction.  */
-	      if (!source_line_in_body (NEXT_INSN (insn)))
+	      if (!NEXT_INSN (insn) || !source_line_in_body (NEXT_INSN (insn)))
 		force_source_line = true;
 	    }
 	  else
