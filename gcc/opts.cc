@@ -1583,9 +1583,10 @@ void diagnose_options (gcc_options *opts, gcc_options *opts_set,
       if (getenv ("ENABLE_FPRESERVE_CONTROL_FLOW") == NULL)
 	{
 	  fnotice (stderr,
-		   "-fpreserve-control-flow is deprecated in GNAT Pro 27 \n"
-		   "and will be removed in a subsequent release.  Please \n"
-		   "contact support for assistance. \n");
+		   "-fpreserve-control-flow is deprecated and will be "
+		   "removed in a\n"
+		   "subsequent release. Please contact support for "
+		   "assistance.\n");
 	  exit (FATAL_EXIT_CODE);
 	}
 
