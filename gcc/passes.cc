@@ -2075,7 +2075,7 @@ execute_function_todo (function *fn, void *data)
     compute_may_aliases ();
 
   if (optimize && (flags & TODO_update_address_taken))
-    execute_update_addresses_taken ();
+    execute_update_addresses_taken ((flags & TODO_split_nonlocal_frames) != 0);
 
   if (flags & TODO_remove_unused_locals)
     remove_unused_locals ();

@@ -1853,6 +1853,295 @@ is_asan_mark_p (gimple *stmt)
   return false;
 }
 
+/* Map from fields in nonlocal frame structures to variables.  */
+typedef hash_map<tree, tree> field_map_t;
+
+struct walk_info_data
+{
+  /* For each nonlocal frame structure, a map from fields to variables. */
+  hash_map<tree, field_map_t> *field_maps;
+
+  /* Bitmap of variables whose address is taken.  */
+  bitmap addresses_taken;
+
+  /* Bitmap of variables that need a non-register.  */
+  bitmap not_reg_needs;
+
+  /* Bitmap of variables to be renamed.  */
+  bitmap suitable_for_renaming;
+};
+
+/* Retrieve the actual base for the component reference REF.  */
+
+static tree
+get_base_of_component_ref (tree ref)
+{
+  tree base = TREE_OPERAND (ref, 0);
+
+  /* Strip isomorphic MEM_REFs around the base.  */
+  if (TREE_CODE (base) == MEM_REF)
+    {
+      tree op0 = TREE_OPERAND (base, 0);
+
+      if (TREE_CODE (op0) == ADDR_EXPR
+	  && TYPE_CANONICAL (TREE_TYPE (base))
+	     == TYPE_CANONICAL (TREE_TYPE (TREE_OPERAND (op0, 0)))
+	  && integer_zerop (TREE_OPERAND (base, 1)))
+	base = TREE_OPERAND (op0, 0);
+    }
+
+  return base;
+}
+
+/* Given FIELD, a field in a nonlocal frame structure, find or create a
+   variable in the current function and register it with MAP.  This is
+   the reverse function of tree-nested.c:lookup_field_for_decl.  */
+
+static tree
+lookup_decl_for_field (tree base, tree field, hash_map<tree, field_map_t> *maps,
+		       bitmap not_reg_needs, bitmap suitable_for_renaming)
+{
+  field_map_t *map = &maps->get_or_insert (base);
+  tree *slot = &map->get_or_insert (field);
+  if (!*slot)
+    {
+      tree decl = build_decl (DECL_SOURCE_LOCATION (field), VAR_DECL,
+			      DECL_NAME (field), TREE_TYPE (field));
+      /* Some targets limit alignment of fields to a lower boundary than
+	 that of variables unless it was overridden by attribute aligned.  */
+      if (DECL_USER_ALIGN (field))
+	{
+	  SET_DECL_ALIGN (decl, DECL_ALIGN (field));
+	  DECL_USER_ALIGN (decl) = 1;
+	}
+      else
+	SET_DECL_ALIGN (decl, TYPE_ALIGN (TREE_TYPE (field)));
+      DECL_IGNORED_P (decl) = DECL_IGNORED_P (field);
+      TREE_ADDRESSABLE (decl) = !DECL_NONADDRESSABLE_P (field);
+      TREE_NO_WARNING (decl) = TREE_NO_WARNING (field);
+      TREE_THIS_VOLATILE (decl) = TREE_THIS_VOLATILE (field);
+      TREE_USED (decl) = 1;
+      gimple_add_tmp_var (decl);
+      /* If the variable's type is scalar, then we need to explicitly mark it
+	 as either needing a non-register or to be put into SSA form.  */
+      if (is_gimple_reg_type (TREE_TYPE (decl)))
+	{
+	  if (TREE_ADDRESSABLE (decl))
+	    bitmap_set_bit (not_reg_needs, DECL_UID (decl));
+	  else
+	    bitmap_set_bit (suitable_for_renaming, DECL_UID (decl));
+	}
+      *slot = decl;
+    }
+
+  return *slot;
+}
+
+/* Callback for walk_gimple_op.  Replace component and memory references to
+   nonlocal frame structures pointed to by TP with individual variables.  */
+
+static tree
+split_nonlocal_frames_op (tree *tp, int *walk_subtrees, void *info)
+{
+  struct walk_info_data *data
+    = (struct walk_info_data *) ((struct walk_stmt_info *)info)->info;
+  bool address_taken;
+  tree *addrp;
+  tree base;
+
+  if (CONVERT_EXPR_P (*tp))
+    tp = &TREE_OPERAND (*tp, 0);
+
+  if (TREE_CODE (*tp) == ADDR_EXPR)
+    {
+      addrp = tp;
+      tp = &TREE_OPERAND (*tp, 0);
+      address_taken = true;
+    }
+  else if (TREE_CODE (*tp) == TARGET_MEM_REF
+	   && TREE_CODE (TMR_BASE (*tp)) == ADDR_EXPR)
+    {
+      addrp = &TMR_BASE (*tp);
+      tp = &TREE_OPERAND (TMR_BASE (*tp), 0);
+      address_taken = true;
+    }
+  else if (TREE_CODE (*tp) == OBJ_TYPE_REF
+	   && TREE_CODE (OBJ_TYPE_REF_OBJECT (*tp)) == ADDR_EXPR)
+    {
+      addrp = &OBJ_TYPE_REF_OBJECT (*tp);
+      tp = &TREE_OPERAND (OBJ_TYPE_REF_OBJECT (*tp), 0);
+      address_taken = true;
+    }
+  else
+    {
+      addrp = NULL;
+      address_taken = false;
+    }
+
+  /* Deal with regular field references and retrieve the base.  This includes
+     MEM_REFs for which no field references have been flattened.  */
+  while (handled_component_p (*tp))
+    if (TREE_CODE (*tp) == COMPONENT_REF
+	&& (base = get_base_of_component_ref (*tp))
+	&& VAR_P (base)
+	&& DECL_NONLOCAL_FRAME (base)
+	&& !bitmap_bit_p (data->addresses_taken, DECL_UID (base)))
+      {
+	/* We cannot look up TREE_OPERAND (*tp, 1) directly because the ICF
+	   pass might have unified two frame objects with different types.  */
+	tree frame_type = TREE_TYPE (base);
+	tree offset = byte_position (TREE_OPERAND (*tp, 1));
+	tree field, next;
+
+	/* Look for a field in the frame that spans the offset.  */
+	for (field = TYPE_FIELDS (frame_type), next = DECL_CHAIN (field);
+	     next;
+	     field = next, next = DECL_CHAIN (next))
+	  if (tree_int_cst_lt (offset, byte_position (next)))
+	    break;
+
+	tree decl
+	  = lookup_decl_for_field (base, field, data->field_maps,
+				   data->not_reg_needs,
+				   data->suitable_for_renaming);
+	if (address_taken)
+	  {
+	    bitmap_set_bit (data->addresses_taken, DECL_UID (decl));
+	    /* ??? Kludge to work around a SRA bug: build_ref_for_offset can
+	       take the address of a non-addressable field in BASE.  */
+	    if (!is_gimple_reg_type (TREE_TYPE (decl)))
+	      TREE_ADDRESSABLE (decl) = 1;
+	  }
+	*tp = decl;
+	break;
+      }
+    else
+      {
+	/* We cannot split groups of bits in nonlocal frame structures.  */
+	gcc_assert (!(TREE_CODE (*tp) == BIT_FIELD_REF
+		      && VAR_P (TREE_OPERAND (*tp, 0))
+		      && DECL_NONLOCAL_FRAME (TREE_OPERAND (*tp, 0))));
+
+	addrp = NULL;
+	tp = &TREE_OPERAND (*tp, 0);
+      }
+
+  /* Deal with remaining MEM_REFs, i.e. those for which the field reference
+     has been replaced with the offset.  */
+  if (TREE_CODE (*tp) == MEM_REF
+      && TREE_CODE (TREE_OPERAND (*tp, 0)) == ADDR_EXPR
+      && (base = TREE_OPERAND (TREE_OPERAND (*tp, 0), 0))
+      && VAR_P (base)
+      && DECL_NONLOCAL_FRAME (base)
+      && !bitmap_bit_p (data->addresses_taken, DECL_UID (base)))
+    {
+      tree type = TREE_TYPE (*tp);
+      tree frame_type = TREE_TYPE (base);
+      tree offset = TREE_OPERAND (*tp, 1);
+      tree field, next, decl, addr;
+
+      /* Look for a field in the frame that spans the offset.  */
+      for (field = TYPE_FIELDS (frame_type), next = DECL_CHAIN (field);
+	   next;
+	   field = next, next = DECL_CHAIN (next))
+	if (tree_int_cst_lt (offset, byte_position (next)))
+	  break;
+
+      /* However, there is one problematic case: if the field can be promoted
+	 to a register but the MEM_REF's type is not scalar and the sizes are
+	 different, then this would give rise to an invalid VIEW_CONVERT_EXPR.
+	 This can happen for code manipulating types with variant part in Ada
+	 and that is unreachable.  In this case, reuse the first non-scalar
+	 field in the frame, there must be one.  */
+      if (DECL_NONADDRESSABLE_P (field)
+	  && is_gimple_reg_type (TREE_TYPE (field))
+	  && !is_gimple_reg_type (type)
+	  && TYPE_SIZE (TREE_TYPE (field)) != TYPE_SIZE (type))
+	{
+	  for (field = TYPE_FIELDS (frame_type);
+	       field;
+	       field = DECL_CHAIN (field))
+	    if (!is_gimple_reg_type (TREE_TYPE (field)))
+	      break;
+	  gcc_assert (field);
+	}
+
+      decl = lookup_decl_for_field (base, field, data->field_maps,
+				    data->not_reg_needs,
+				    data->suitable_for_renaming);
+      if (address_taken)
+	bitmap_set_bit (data->addresses_taken, DECL_UID (decl));
+
+      addr = build_fold_addr_expr (decl);
+      if (TREE_TYPE (offset) == TREE_TYPE (TREE_OPERAND (*tp, 0)))
+	offset = fold_convert (TREE_TYPE (addr), offset);
+      offset = int_const_binop (MINUS_EXPR, offset, byte_position (field));
+
+      if (addrp && integer_zerop (offset))
+	*addrp = addr;
+      else
+	{
+	  tree old = *tp;
+	  *tp = fold_build2 (MEM_REF, type, addr, offset);
+	  TREE_THIS_VOLATILE (*tp) = TREE_THIS_VOLATILE (old);
+	  TREE_SIDE_EFFECTS (*tp) = TREE_SIDE_EFFECTS (old);
+	  TREE_NO_WARNING (*tp) = TREE_NO_WARNING (old);
+	  TREE_THIS_NOTRAP (*tp) = TREE_THIS_NOTRAP (old);
+	  REF_REVERSE_STORAGE_ORDER (*tp) = REF_REVERSE_STORAGE_ORDER (old);
+	}
+    }
+
+  *walk_subtrees = 0;
+  return NULL_TREE;
+}
+
+/* Fixup decls in BLOCK and subblocks if fields of nonlocal frame structures
+   are involved.  */
+
+static void
+fixup_decls (tree block, struct walk_info_data *data)
+{
+  for (tree decl = BLOCK_VARS (block); decl; decl = DECL_CHAIN (decl))
+    if (VAR_P (decl) && DECL_HAS_VALUE_EXPR_P (decl))
+      {
+	tree val = DECL_VALUE_EXPR (decl);
+	bool indirect_p;
+
+	/* See tree-nested.c:fixup_vla_decls for the rationale.  */
+	if (TREE_CODE (val) == INDIRECT_REF)
+	  {
+	    val = TREE_OPERAND (val, 0);
+	    indirect_p = true;
+	  }
+	else
+	  indirect_p = false;
+
+	if (!(TREE_CODE (val) == COMPONENT_REF
+	      && VAR_P (TREE_OPERAND (val, 0))
+	      && DECL_NONLOCAL_FRAME (TREE_OPERAND (val, 0))
+	      && !bitmap_bit_p (data->addresses_taken,
+				DECL_UID (TREE_OPERAND (val, 0)))))
+	  continue;
+
+	field_map_t *map = data->field_maps->get (TREE_OPERAND (val, 0));
+	if (!map)
+	  continue;
+	tree *slot = map->get (TREE_OPERAND (val, 1));
+	if (!slot)
+	  continue;
+
+	if (indirect_p)
+	  val = build1 (INDIRECT_REF, TREE_TYPE (decl), *slot);
+	else
+	  val = *slot;
+
+	SET_DECL_VALUE_EXPR (decl, val);
+      }
+
+  for (tree sub = BLOCK_SUBBLOCKS (block); sub; sub = BLOCK_CHAIN (sub))
+    fixup_decls (sub, data);
+}
+
 /* Helper for set_addresses_taken.  If the base of ADDR is a DECL,
    set the bit for its uid in the bitmap passed as DATA and return
    true; otherwise return false.  */
@@ -1861,12 +2150,24 @@ static bool
 set_addresses_taken_1 (gimple *, tree addr, tree, void *data)
 {
   bitmap addresses_taken = (bitmap)data;
-  addr = get_base_address (addr);
-  if (addr && DECL_P (addr))
+  tree base = get_base_address (addr);
+
+  if (base && DECL_P (base))
     {
-      bitmap_set_bit (addresses_taken, DECL_UID (addr));
+      gcc_assert (DECL_UID (base) != 0);
+
+      /* Require the address of the whole object to be taken for nonlocal
+	 frame structures if we are going to split them.  */
+      if (VAR_P (base)
+	  && DECL_NONLOCAL_FRAME (base)
+	  && base != addr
+	  && bitmap_bit_p (addresses_taken, 0))
+	return false;
+
+      bitmap_set_bit (addresses_taken, DECL_UID (base));
       return true;
     }
+
   return false;
 }
 
@@ -1884,7 +2185,7 @@ set_addresses_taken (gimple *stmt, bitmap addresses_taken)
    for local variables.  */
 
 void
-execute_update_addresses_taken (void)
+execute_update_addresses_taken (bool split_nonlocal_frames)
 {
   basic_block bb;
   auto_bitmap addresses_taken;
@@ -1895,6 +2196,10 @@ execute_update_addresses_taken (void)
   unsigned i;
 
   timevar_push (TV_ADDRESS_TAKEN);
+
+  /* Set the first bit if nonlocal frames are to be split, see above.  */
+  if (split_nonlocal_frames)
+    bitmap_set_bit (addresses_taken, 0);
 
   /* Collect into ADDRESSES_TAKEN all variables whose address is taken within
      the function body.  */
@@ -2007,6 +2312,53 @@ execute_update_addresses_taken (void)
 				       (void *)addresses_taken);
 	    }
 	}
+    }
+
+  /* If nonlocal frame structures don't have their address taken as a whole,
+     they can be broken up back into variables since they are never accessed
+     directly as a whole.  */
+  if (split_nonlocal_frames)
+    {
+      split_nonlocal_frames = false;
+
+      FOR_EACH_VEC_SAFE_ELT (cfun->local_decls, i, var)
+	if (VAR_P (var)
+	    && DECL_NONLOCAL_FRAME (var)
+	    && !bitmap_bit_p (addresses_taken, DECL_UID (var)))
+	  {
+	    if (dump_file)
+	      {
+		fprintf (dump_file, "To be split: ");
+		print_generic_expr (dump_file, var);
+		fprintf (dump_file, "\n");
+	      }
+
+	    split_nonlocal_frames = true;
+	  }
+    }
+
+  /* Break up nonlocal frame structures when possible.  This will in turn
+     expose more scalarization opportunities for subsequent SRA passes.  */
+  if (split_nonlocal_frames)
+    {
+      struct walk_stmt_info wi;
+      struct walk_info_data data;
+
+      data.field_maps = new hash_map<tree, field_map_t>;
+      data.addresses_taken = addresses_taken;
+      data.not_reg_needs = not_reg_needs;
+      data.suitable_for_renaming = suitable_for_renaming;
+      memset (&wi, 0, sizeof (wi));
+      wi.info = &data;
+
+      FOR_EACH_BB_FN (bb, cfun)
+	for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);
+	     gsi_next (&gsi))
+	  walk_gimple_op (gsi_stmt (gsi), split_nonlocal_frames_op, &wi);
+
+      fixup_decls (DECL_INITIAL (current_function_decl), &data);
+      data.field_maps->empty ();
+      delete data.field_maps;
     }
 
   /* We cannot iterate over all referenced vars because that can contain
