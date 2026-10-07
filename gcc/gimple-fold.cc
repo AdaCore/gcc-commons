@@ -7890,6 +7890,10 @@ decode_field_reference (tree *pexp, HOST_WIDE_INT *pbitsize,
       || TREE_CODE (inner) == PLACEHOLDER_EXPR
       /* Reject out-of-bound accesses (PR79731, PR118514).  */
       || !access_in_bounds_of_type_p (TREE_TYPE (inner), bs, bp)
+      /* The execute_update_addresses_taken pass cannot split groups of
+	 bits in non-local frame structures and even aborts on them, so
+	 do not generate them if the inner reference is such a structure.  */
+      || (VAR_P (inner) && DECL_NONLOCAL_FRAME (inner))
       || (INTEGRAL_TYPE_P (TREE_TYPE (inner))
 	  && !type_has_mode_precision_p (TREE_TYPE (inner))))
     return NULL_TREE;

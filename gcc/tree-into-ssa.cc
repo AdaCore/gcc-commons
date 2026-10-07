@@ -2500,7 +2500,7 @@ pass_build_ssa::execute (function *fun)
   /* Increase the set of variables we can rewrite into SSA form
      by clearing TREE_ADDRESSABLE and transform the IL to support this.  */
   if (optimize)
-    execute_update_addresses_taken ();
+    execute_update_addresses_taken (false);
 
   /* Initialize operand data structures.  */
   init_ssa_operands (fun);

@@ -284,6 +284,9 @@ protected:
    and the memory footprint for VAR_DECLs.  */
 #define TODO_remove_unused_locals	(1 << 15)
 
+/* Break up nonlocal frame structures when possible.  */
+#define TODO_split_nonlocal_frames	(1 << 16)
+
 /* Call df_finish at the end of the pass.  This is done after all of
    the dumpers have been allowed to run so that they have access to
    the instance before it is destroyed.  */

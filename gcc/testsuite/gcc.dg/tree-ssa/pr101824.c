@@ -16,4 +16,4 @@ int main()
 /* Make sure the load from y is correctly interpreted as volatile, even
    when going through FRAME.  */
 /* { dg-final { scan-tree-dump-not "Executing predictive commoning" "pcom" } } */
-/* { dg-final { scan-tree-dump " ={v} FRAME" "optimized" } } */
+/* { dg-final { scan-tree-dump " ={v} " "optimized" } } */
