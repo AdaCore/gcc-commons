@@ -1044,6 +1044,23 @@ main (int argc, char **argv)
 
   xmalloc_set_program_name (progname);
 
+  /* If this was built as part of the GNAT Pro package, warn about a future
+     removal from the Dynamic Analysis Suite and error out unless the
+     ENABLE_GCOV env variable is set.  The premise is expected to be conveyed
+     through the DEVPHASE macro, hence the version (not pkgversion) string.  */
+  if (strstr (version_string, "GNAT Pro") != NULL
+      && getenv ("ENABLE_GCOV") == NULL)
+    {
+      fnotice (stderr,
+	       "gcov is provided as a convenience and will be removed\n"
+	       "from the GNAT DAS package at some point. Consider using\n"
+	       "GNATcoverage instead.\n");
+      fnotice (stderr,
+	       "Set the ENABLE_GCOV environment variable to continue\n"
+	       "using gcov in the meantime.\n");
+      exit (FATAL_EXIT_CODE);
+    }
+
   /* Unlock the stdio streams.  */
   unlock_std_streams ();
 
