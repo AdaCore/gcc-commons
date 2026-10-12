@@ -458,6 +458,8 @@ rm -f a.out a.exe b.out
 AC_PROG_CC
 AC_PROG_CXX
 ACX_PROG_GNAT([-I"$srcdir"/ada/libgnat])
+ACX_PROG_GNATCOV
+ACX_PROG_GPRBUILD
 ACX_PROG_GDC([-I"$srcdir"/d])
 
 # Do configure tests with the C++ compiler, since that's what we build with.
@@ -8051,4 +8053,24 @@ do
 done
 ], 
 [subdirs='$subdirs'])
+
+AC_ARG_ENABLE(gnatcov,
+[AS_HELP_STRING([--enable-gnatcov],
+		[enable instrumentation of Ada code in the compiler and tools with gnatcov])],
+[], [enable_gnatcov=no])
+AC_SUBST(enable_gnatcov)
+
+if test "$enable_gnatcov" = "yes"; then
+  if test "$enable_bootstrap" != "no"; then
+    AC_MSG_ERROR(--enable-gnatcov requires --disable-bootstrap)
+  fi
+
+  if test "$have_gnatcov" = "no"; then
+    AC_MSG_ERROR(--enable-gnatcov requires gnatcov)
+  fi
+
+  if test "$have_gprbuild" = "no"; then
+    AC_MSG_ERROR(--enable-gnatcov requires gprbuild)
+  fi
+fi
 AC_OUTPUT
