@@ -2352,9 +2352,27 @@ execute_update_addresses_taken (bool split_nonlocal_frames)
       wi.info = &data;
 
       FOR_EACH_BB_FN (bb, cfun)
-	for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);
-	     gsi_next (&gsi))
-	  walk_gimple_op (gsi_stmt (gsi), split_nonlocal_frames_op, &wi);
+	{
+	  for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);
+	       gsi_next (&gsi))
+	    walk_gimple_op (gsi_stmt (gsi), split_nonlocal_frames_op, &wi);
+
+	  for (gphi_iterator gsi = gsi_start_phis (bb); !gsi_end_p (gsi);
+	       gsi_next (&gsi))
+	    {
+	      gphi *phi = gsi.phi ();
+
+	      for (i = 0; i < gimple_phi_num_args (phi); i++)
+		{
+		  tree op = PHI_ARG_DEF (phi, i);
+		  int dummy;
+
+		  if (TREE_CODE (op) == ADDR_EXPR)
+		    split_nonlocal_frames_op (gimple_phi_arg_def_ptr (phi, i),
+					      &dummy, (void *)&wi);
+		}
+	    }
+	}
 
       fixup_decls (DECL_INITIAL (current_function_decl), &data);
       data.field_maps->empty ();
