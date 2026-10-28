@@ -53,6 +53,8 @@ along with GCC; see the file COPYING3.  If not see
 #include "diagnostics/dumping.h"
 #include "diagnostics/logging.h"
 
+#include "options.h"
+
 #ifdef HAVE_TERMIOS_H
 # include <termios.h>
 #endif
@@ -1903,10 +1905,20 @@ output_format_init (context &dc,
 		    bool json_formatting)
 {
   sink *new_sink = nullptr;
+
   switch (format)
     {
     default:
       gcc_unreachable ();
+
+    case DIAGNOSTICS_OUTPUT_FORMAT_JSON:
+      /* Handled internally by the Ada compiler, unsupported otherwise.  */
+#if defined(CL_Ada)
+      if (global_dc->get_lang_mask() & CL_Ada)
+	break;
+#endif
+      sorry ("the json diagnostics format is only implemented for Ada.");
+
     case DIAGNOSTICS_OUTPUT_FORMAT_TEXT:
       /* The default; do nothing.  */
       break;
