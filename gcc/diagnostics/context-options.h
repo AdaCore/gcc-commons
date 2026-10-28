@@ -59,7 +59,10 @@ enum diagnostics_output_format
   DIAGNOSTICS_OUTPUT_FORMAT_SARIF_STDERR,
 
   /* SARIF-based output, to a JSON file.  */
-  DIAGNOSTICS_OUTPUT_FORMAT_SARIF_FILE
+  DIAGNOSTICS_OUTPUT_FORMAT_SARIF_FILE,
+
+  /* JSON output, Ada only.  */
+  DIAGNOSTICS_OUTPUT_FORMAT_JSON
 };
 
 /* An enum for controlling how diagnostic paths should be printed.  */
