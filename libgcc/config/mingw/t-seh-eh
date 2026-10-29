@@ -4,5 +4,3 @@ EH_MODEL = seh
 
 # Use SEH exception handling.
 LIB2ADDEH = $(srcdir)/unwind-seh.c $(srcdir)/unwind-sjlj.c $(srcdir)/unwind-c.c
-
-HOST_LIBGCC2_CFLAGS += -D__GCC_SEH
