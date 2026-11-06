@@ -29,7 +29,6 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #include "auto-target.h"
 
 #if defined(__GCC_HAVE_DWARF2_CFI_ASM)
-
 # define cfi_startproc(X)		.cfi_startproc
 # define cfi_endproc()			.cfi_endproc
 # define cfi_adjust_cfa_offset(X) 	.cfi_adjust_cfa_offset X
@@ -44,19 +43,19 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 #  define cfi_push(X)		.cfi_adjust_cfa_offset 4; .cfi_rel_offset X, 0
 #  define cfi_pop(X)		.cfi_adjust_cfa_offset -4; .cfi_restore X
 # endif
-
+#elif defined(__GCC_SEH)
+# define cfi_startproc(X)	.seh_proc X
+# define cfi_endproc()		.seh_endproc
+# define cfi_adjust_cfa_offset(X)
+# define cfi_def_cfa_register(X)
+# define cfi_def_cfa(R,O)
+# define cfi_register(D,S)
+# define cfi_offset(R,O)
+# define cfi_push(X)		.seh_pushreg X
+# define cfi_pop(X)
 #else
-
-/* Emit seh symbol boundaries on Windows for x86_64, which helps
-   backtraces regardless of the kind of EH configured.  */
-# if defined(__x86_64__) && (defined(WINNT) || defined(__CYGWIN__))
-#  define cfi_startproc(X)	.seh_proc X
-#  define cfi_endproc()		.seh_endproc
-# else
-#  define cfi_startproc(X)
-#  define cfi_endproc()
-# endif
-
+# define cfi_startproc(X)
+# define cfi_endproc()
 # define cfi_adjust_cfa_offset(X)
 # define cfi_def_cfa_register(X)
 # define cfi_def_cfa(R,O)
@@ -64,7 +63,6 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 # define cfi_offset(R,O)
 # define cfi_push(X)
 # define cfi_pop(X)
-
 #endif
 
 #define PASTE2(a, b) PASTE2a(a, b)
