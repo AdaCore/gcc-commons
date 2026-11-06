@@ -33,7 +33,7 @@ see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
  * from the function.  */
 
 	.text
-	cfi_startproc(PASTE2(MS2SYSV_STUB_PREFIX,resms64fx))
+	cfi_startproc()
 	cfi_offset(%rbp, -16)
 	cfi_def_cfa(%rbp, 16)
 MS2SYSV_STUB_BEGIN(resms64fx_17)

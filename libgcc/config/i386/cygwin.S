@@ -39,7 +39,7 @@
 	.global	__alloca
 #ifdef __x86_64__
 /* __alloca is a normal function call, which uses %rcx as the argument.  */
-	cfi_startproc(__alloca)
+	cfi_startproc()
 __alloca:
 	movq	%rcx, %rax
 	/* FALLTHRU */
@@ -75,7 +75,7 @@ ___chkstk:
 	ret
 	cfi_endproc()
 #else
-	cfi_startproc(__alloca)
+	cfi_startproc()
 ___chkstk:
 __alloca:
 	pushl	%ecx			/* save temp */
@@ -112,7 +112,7 @@ __alloca:
    stack and does no stack allocation.  */
 	.global ___chkstk_ms
 #ifdef __x86_64__
-	cfi_startproc(___chkstk_ms)
+	cfi_startproc()
 ___chkstk_ms:
 	pushq	%rcx			/* save temps */
 	cfi_push(%rcx)
@@ -138,7 +138,7 @@ ___chkstk_ms:
 	ret
 	cfi_endproc()
 #else
-	cfi_startproc(___chkstk_ms)
+	cfi_startproc()
 ___chkstk_ms:
 	pushl	%ecx			/* save temp */
 	cfi_push(%ecx)
