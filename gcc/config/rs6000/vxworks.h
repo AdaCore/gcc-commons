@@ -307,5 +307,18 @@ along with GCC; see the file COPYING3.  If not see
       | (TARGET_64BIT ? DW_EH_PE_udata8 : DW_EH_PE_sdata4))		\
    : DW_EH_PE_absptr)
 
+/* It is desired to use the default ppc*-linux emulations here, but the
+   MERGE_SECTIONS issue prevents that for now.  */
+
+#undef LINK_OS_LINUX_EMUL32
+#define LINK_OS_LINUX_EMUL32 ENDIAN_SELECT(" -m elf32ppcvxworks7",    \
+                                           " ",                         \
+                                           " -m elf32ppcvxworks7")
+
+#undef LINK_OS_LINUX_EMUL64
+#define LINK_OS_LINUX_EMUL64 ENDIAN_SELECT(" -m elf64ppcvxworks7",    \
+                                           " ",                         \
+                                           " -m elf64ppcvxworks7")
+
 #endif /* TARGET_VXWORKS7 */
 
