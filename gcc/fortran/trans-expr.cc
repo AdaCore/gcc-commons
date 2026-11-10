@@ -11351,10 +11351,10 @@ gfc_trans_pointer_assignment (gfc_expr * expr1, gfc_expr * expr2)
 		  gcc_assert (remap->u.ar.start[dim] && remap->u.ar.end[dim]);
 
 		  if (remap->u.ar.start[dim]->expr_type != EXPR_CONSTANT
-		      || remap->u.ar.start[dim]->expr_type != EXPR_VARIABLE)
+		      && remap->u.ar.start[dim]->expr_type != EXPR_VARIABLE)
 		    gfc_resolve_expr (remap->u.ar.start[dim]);
 		  if (remap->u.ar.end[dim]->expr_type != EXPR_CONSTANT
-		      || remap->u.ar.end[dim]->expr_type != EXPR_VARIABLE)
+		      && remap->u.ar.end[dim]->expr_type != EXPR_VARIABLE)
 		    gfc_resolve_expr (remap->u.ar.end[dim]);
 
 		  /* Convert declared bounds.  */
@@ -13311,6 +13311,11 @@ gfc_trans_assignment_1 (gfc_expr * expr1, gfc_expr * expr2, bool init_flag,
   if (flag_coarray != GFC_FCOARRAY_NONE && expr1->ts.type == BT_CHARACTER
       && assoc_assign)
     tmp = gfc_trans_pointer_assignment (expr1, expr2);
+
+  /* The finalization above is all that is wanted: the structure copy is done
+     component by component in generate_component_assignments.  */
+  if (expr1->finalize_only)
+    tmp = build_empty_stmt (input_location);
 
   /* If nothing else works, do it the old fashioned way!  */
   if (tmp == NULL_TREE)
