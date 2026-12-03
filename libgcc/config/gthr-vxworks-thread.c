@@ -376,7 +376,11 @@ __gthread_join (__gthread_t __threadid, void **__value_ptr)
   /* The task will be safely be deleted.  */
   __gthread_mutex_unlock (&(__threadid->delete_ok));
 
-  __RETURN_ERRNO_IF_NOT_OK (taskWait (__threadid->task_id, WAIT_FOREVER));
+  /* No need to wait further for the complete task termination
+   with taskWait at this point, after synchronizing on the return
+   value and letting the task proceed to termination.  The task
+   may already be gone in SMP configurations, and taskWait is not
+   available in old versions of VxWorks.  */
 
   return OK;
 }
