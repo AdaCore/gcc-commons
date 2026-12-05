@@ -2938,6 +2938,7 @@ ix86_expand_fp_compare (enum rtx_code code, rtx op0, rtx op1)
   rtx tmp, scratch;
 
   code = ix86_prepare_fp_compare_args (code, &op0, &op1);
+  machine_mode op_mode = GET_MODE (op0);
 
   tmp = gen_rtx_COMPARE (CCFPmode, op0, op1);
   if (unordered_compare)
@@ -2948,17 +2949,16 @@ ix86_expand_fp_compare (enum rtx_code code, rtx op0, rtx op1)
     {
     case IX86_FPCMP_COMI:
       tmp = gen_rtx_COMPARE (CCFPmode, op0, op1);
+      /* VCOMX/VUCOMX only have DF/SF/HF mode instructions, and only
+	 help when NaNs are honored.  */
+      if (TARGET_AVX10_2
+	  && (code == EQ || code == NE)
+	  && HONOR_NANS (op_mode)
+	  && (op_mode == HFmode || op_mode == SFmode || op_mode == DFmode))
+	tmp = gen_rtx_UNSPEC (CCFPmode, gen_rtvec (1, tmp), UNSPEC_OPTCOMX);
       /* We only have vcomisbf16, No vcomubf16 nor vcomxbf16 */
-      if (GET_MODE (op0) != E_BFmode)
-	{
-	  /* VCOMX/VUCOMX only help when NaNs are honored.  */
-	  if (TARGET_AVX10_2
-	      && (code == EQ || code == NE)
-	      && HONOR_NANS (GET_MODE (op0)))
-	    tmp = gen_rtx_UNSPEC (CCFPmode, gen_rtvec (1, tmp), UNSPEC_OPTCOMX);
-	  if (unordered_compare)
-	    tmp = gen_rtx_UNSPEC (CCFPmode, gen_rtvec (1, tmp), UNSPEC_NOTRAP);
-	}
+      if (op_mode != BFmode && unordered_compare)
+	tmp = gen_rtx_UNSPEC (CCFPmode, gen_rtvec (1, tmp), UNSPEC_NOTRAP);
       cmp_mode = CCFPmode;
       emit_insn (gen_rtx_SET (gen_rtx_REG (CCFPmode, FLAGS_REG), tmp));
       break;
@@ -26016,14 +26016,17 @@ ix86_gen_ccmp_first (rtx_insn **prep_seq, rtx_insn **gen_seq,
     op_mode = GET_MODE (op1);
 
   /* We only supports following scalar comparisons that use just 1
-     instruction: DI/SI/HI/QI/XF/DF/SF/HF.
+     instruction: DI/SI/HI/QI/DF/SF/HF.
      Unordered/Ordered compare cannot be correctly identified by
-     ccmp so they are not supported.  */
+     ccmp so they are not supported.
+     x87 compares are not supported: ix86_fp_compare_code_to_integer
+     maps EQ/NE to ZF only for VCOMX, and reg-stack may swap the fcomi
+     operands, which is not valid for the integer code in the ccmp.
+     With -mfpmath=sse+387, SF/DF compares may still use fcomi.  */
   if (!(op_mode == DImode || op_mode == SImode
 	|| op_mode == HImode || op_mode == QImode
-	|| ((op_mode == XFmode || op_mode == DFmode || op_mode == SFmode)
-	    && (TARGET_80387
-		|| (SSE_FLOAT_MODE_P (op_mode) && TARGET_SSE_MATH)))
+	|| (SSE_FLOAT_MODE_P (op_mode) && TARGET_SSE_MATH
+	    && !TARGET_MIX_SSE_I387)
 	|| (op_mode == HFmode && TARGET_AVX512FP16))
       || code == ORDERED
       || code == UNORDERED)
