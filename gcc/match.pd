@@ -7082,9 +7082,11 @@ DEFINE_INT_AND_FLOAT_ROUND_FN (RINT)
  (ltgt @0 @0)
  (if (!flag_trapping_math || !tree_expr_maybe_nan_p (@0))
   { constant_boolean_node (false, type); }))
+/* LTGT raises an exception for a quiet NaN, ORDERED and NE do not.  */
 (simplify
  (bit_and:c (ordered @0 @1) (ne @0 @1))
- (ltgt @0 @1))
+ (if (!flag_trapping_math || !HONOR_NANS (@0))
+  (ltgt @0 @1)))
 
 /* x == ~x -> false */
 /* x != ~x -> true */
@@ -11198,7 +11200,12 @@ and,
 	       ? (!can_vec_perm_const_p (result_mode, op_mode, sel0, false)
 		  || !can_vec_perm_const_p (result_mode, op_mode, sel1, false))
 	       : !can_vec_perm_const_p (result_mode, op_mode, sel1, false)))
-	 op0 = vec_perm_indices_to_tree (TREE_TYPE (@5), sel2);
+	 /* Give the new mask ssizetype elements, as the vectorizer does:
+	    the element type of VCST1 can be too narrow to index both a
+	    and b.  */
+	 op0
+	   = vec_perm_indices_to_tree (build_vector_type (ssizetype, nelts),
+				       sel2);
      }
      (if (op0)
       (view_convert (vec_perm @2 @3 { op0; }))))))))
@@ -11265,7 +11272,12 @@ and,
 		 ? (!can_vec_perm_const_p (result_mode, op_mode, sel0, false)
 		    || !can_vec_perm_const_p (result_mode, op_mode, sel1, false))
 		 : !can_vec_perm_const_p (result_mode, op_mode, sel1, false)))
-	   op0 = vec_perm_indices_to_tree (TREE_TYPE (@4), sel2);
+	   /* Give the new mask ssizetype elements, as the vectorizer does:
+	      the element type of d's mask can be too narrow to index both
+	      inputs.  */
+	   op0
+	     = vec_perm_indices_to_tree (build_vector_type (ssizetype, nelts),
+					 sel2);
        }
        (if (op0)
 	(switch
@@ -11329,7 +11341,12 @@ and,
 		 ? (!can_vec_perm_const_p (result_mode, op_mode, sel0, false)
 		    || !can_vec_perm_const_p (result_mode, op_mode, sel1, false))
 		 : !can_vec_perm_const_p (result_mode, op_mode, sel1, false)))
-	   op0 = vec_perm_indices_to_tree (TREE_TYPE (@4), sel2);
+	   /* Give the new mask ssizetype elements, as the vectorizer does:
+	      the element type of d's mask can be too narrow to index both
+	      inputs.  */
+	   op0
+	     = vec_perm_indices_to_tree (build_vector_type (ssizetype, nelts),
+					 sel2);
        }
        (if (op0)
 	(switch
