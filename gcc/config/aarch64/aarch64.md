@@ -4597,7 +4597,8 @@
 	  (plus:GPI (match_operand:GPI 1 "register_operand" "r")
 		    (match_operand:GPI 2 "register_operand" "r"))
 	  (match_dup ovf_commutate)))
-   (clobber (match_scratch:GPI 3 "=r"))]
+   (clobber (match_scratch:GPI 3 "=r"))
+   (clobber (reg:CC CC_REGNUM))]
   "!TARGET_CSSC"
   "#"
   "&& 1"
@@ -4627,7 +4628,8 @@
 	  (minus:GPI (match_operand:GPI 1 "register_operand" "r")
 		     (match_operand:GPI 2 "register_operand" "r"))
 	  (match_dup 1)))
-   (clobber (match_scratch:GPI 3 "=r"))]
+   (clobber (match_scratch:GPI 3 "=r"))
+   (clobber (reg:CC CC_REGNUM))]
   "!TARGET_CSSC"
   "#"
   "&& 1"
@@ -8978,14 +8980,18 @@
 )
 
 (define_insn "aarch64_gcsss1"
-  [(unspec_volatile [(match_operand:DI 0 "register_operand" "r")] UNSPECV_GCSSS1)]
+  [(unspec_volatile [(match_operand:DI 0 "register_operand" "r")]
+		    UNSPECV_GCSSS1)
+   (clobber (mem:BLK (scratch)))]
   ""
   "sys\\t#3, c7, c7, #2, %0 // gcsss1"
 )
 
 (define_insn "aarch64_gcsss2"
   [(set (match_operand:DI 0 "register_operand" "=r")
-  	(unspec_volatile:DI [(match_operand:DI 1 "register_operand" "0")] UNSPECV_GCSSS2))]
+	(unspec_volatile:DI [(match_operand:DI 1 "register_operand" "0")]
+			    UNSPECV_GCSSS2))
+   (clobber (mem:BLK (scratch)))]
   ""
   "sysl\\t%0, #3, c7, c7, #3 // gcsss2"
 )
