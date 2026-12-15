@@ -2699,10 +2699,10 @@ classify_argument (machine_mode mode, const_tree type,
     case E_V8BFmode:
     case E_V2DFmode:
     case E_V2DImode:
+    case E_V1TImode:
       classes[0] = X86_64_SSE_CLASS;
       classes[1] = X86_64_SSEUP_CLASS;
       return 2;
-    case E_V1TImode:
     case E_V1DImode:
     case E_V2SFmode:
     case E_V2SImode:
@@ -9525,19 +9525,8 @@ ix86_expand_prologue (void)
 		&& (! TARGET_STACK_PROBE
 		    || frame.stack_pointer_offset < CHECK_STACK_LIMIT))
 	{
-	  HOST_WIDE_INT allocate_offset;
-	  if (crtl->shrink_wrapped_separate)
-	    {
-	      allocate_offset = m->fs.sp_offset - frame.stack_pointer_offset;
-
-	      /* Adjust the total offset at the beginning of the function.  */
-	      pro_epilogue_adjust_stack (stack_pointer_rtx, stack_pointer_rtx,
-					 GEN_INT (allocate_offset), -1,
-					 m->fs.cfa_reg == stack_pointer_rtx);
-	      m->fs.sp_offset = cfun->machine->frame.stack_pointer_offset;
-	    }
-
 	  ix86_emit_save_regs_using_mov (frame.reg_save_offset);
+	  cfun->machine->red_zone_used = true;
 	  int_registers_saved = true;
 	}
     }
