@@ -192,44 +192,44 @@ __gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *mutex,
 /* Task control block initialization and destruction functions.  */
 
 static int
-__init_gthread_tcb (__gthread_t __tcb)
+__init_gthread_tcb (__gthread_t gt)
 {
-  if (!__tcb)
+  if (!gt)
     return ERROR;
 
-  __gthread_mutex_init (&(__tcb->return_value_available));
-  if (__tcb->return_value_available == SEM_ID_NULL)
+  __gthread_mutex_init (&gt->return_value_available);
+  if (gt->return_value_available == SEM_ID_NULL)
     return ERROR;
 
-  __gthread_mutex_init (&(__tcb->delete_ok));
-  if (__tcb->delete_ok == SEM_ID_NULL)
+  __gthread_mutex_init (&gt->delete_ok);
+  if (gt->delete_ok == SEM_ID_NULL)
     goto return_sem_delete;
 
   /* We lock the two mutexes used for signaling.  */
-  if (__gthread_mutex_lock (&(__tcb->delete_ok)) != OK)
+  if (__gthread_mutex_lock (&gt->delete_ok) != OK)
     goto delete_sem_delete;
 
-  if (__gthread_mutex_lock (&(__tcb->return_value_available)) != OK)
+  if (__gthread_mutex_lock (&gt->return_value_available) != OK)
     goto delete_sem_delete;
 
-  __tcb->task_id = TASK_ID_NULL;
+  gt->task_id = TASK_ID_NULL;
   return OK;
 
 delete_sem_delete:
-  semDelete (__tcb->delete_ok);
+  semDelete (gt->delete_ok);
 return_sem_delete:
-  semDelete (__tcb->return_value_available);
+  semDelete (gt->return_value_available);
   return ERROR;
 }
 
 /* Here, we pass a pointer to a tcb to allow calls from
    cleanup attributes.  */
 static void
-__delete_gthread_tcb (__gthread_t* __tcb)
+__delete_gthread_tcb (__gthread_t* gtp)
 {
-  semDelete ((*__tcb)->return_value_available);
-  semDelete ((*__tcb)->delete_ok);
-  free (*__tcb);
+  semDelete ((*gtp)->return_value_available);
+  semDelete ((*gtp)->delete_ok);
+  free (*gtp);
 }
 
 /* This __gthread_t stores the address of the TCB malloc'ed in
@@ -260,33 +260,33 @@ __gthread_self (void)
 
 /* VxWorks taskCreate adaptor to __gthread_create conventions.  */
 static int
-__task_wrapper (_Vx_usr_arg_t tcb_, _Vx_usr_arg_t func_, _Vx_usr_arg_t args_)
+__task_wrapper (_Vx_usr_arg_t gt_, _Vx_usr_arg_t func_, _Vx_usr_arg_t args_)
 {
-  __gthread_t tcb = (__gthread_t) tcb_;
+  __gthread_t gt = (__gthread_t) gt_;
   __gthread_entry_point_t *func = (__gthread_entry_point_t *) func_;
   void *args = (void *) args_;
 
-  if (!tcb)
+  if (!gt)
     return ERROR;
 
-  __local_tcb = tcb;
+  __local_tcb = gt;
 
   /* We use this variable to avoid memory leaks in the case where
      the underlying function throws an exception.  */
-  __attribute__ ((cleanup (__delete_gthread_tcb))) __gthread_t tmp = tcb;
+  __attribute__ ((cleanup (__delete_gthread_tcb))) __gthread_t tmp = gt;
 
   void *return_value = func (args);
-  tcb->return_value = return_value;
+  gt->return_value = return_value;
 
   /* Call the destructors.  */
-  __CALL_DELETE_HOOK (tcb);
+  __CALL_DELETE_HOOK (gt);
 
   /* Future calls of join() will be able to retrieve the return value.  */
-  __gthread_mutex_unlock (&tcb->return_value_available);
+  __gthread_mutex_unlock (&gt->return_value_available);
 
   /* We wait for the thread to be joined or detached.  */
-  __gthread_mutex_lock (&(tcb->delete_ok));
-  __gthread_mutex_unlock (&(tcb->delete_ok));
+  __gthread_mutex_lock (&gt->delete_ok);
+  __gthread_mutex_unlock (&gt->delete_ok);
 
   /* Memory deallocation is done by the cleanup attribute of the tmp variable.  */
 
@@ -296,10 +296,10 @@ __task_wrapper (_Vx_usr_arg_t tcb_, _Vx_usr_arg_t func_, _Vx_usr_arg_t args_)
 /* Proper gthreads API.  */
 
 int
-__gthread_create (__gthread_t * __threadid, __gthread_entry_point_t __func,
+__gthread_create (__gthread_t *gtp, __gthread_entry_point_t __func,
 		  void *__args)
 {
-  if (!__threadid)
+  if (!gtp)
     return ERROR;
 
   int priority;
@@ -317,20 +317,20 @@ __gthread_create (__gthread_t * __threadid, __gthread_entry_point_t __func,
 
   int stacksize = 20 * 1024;
 
-  __gthread_t tcb = malloc (sizeof (*tcb));
-  if (!tcb)
+  __gthread_t gt = malloc (sizeof (*gt));
+  if (!gt)
     return ERROR;
 
-  if (__init_gthread_tcb (tcb) != OK)
+  if (__init_gthread_tcb (gt) != OK)
     {
-      free (tcb);
+      free (gt);
       return ERROR;
     }
 
   TASK_ID task_id = taskCreate (NULL,
 				priority, options, stacksize,
 				(FUNCPTR) (void *) __task_wrapper,
-				(_Vx_usr_arg_t) tcb,
+				(_Vx_usr_arg_t) gt,
 				(_Vx_usr_arg_t) __func,
 				(_Vx_usr_arg_t) __args,
 				0, 0, 0, 0, 0, 0, 0);
@@ -338,16 +338,16 @@ __gthread_create (__gthread_t * __threadid, __gthread_entry_point_t __func,
   /* If taskCreate succeeds, task_id will be a valid TASK_ID and not zero.  */
   __RETURN_ERRNO_IF_NOT_OK (!task_id);
 
-  tcb->task_id = task_id;
-  *__threadid = tcb;
+  gt->task_id = task_id;
+  *gtp = gt;
 
   return __CHECK_RESULT (taskActivate (task_id));
 }
 
 int
-__gthread_equal (__gthread_t __t1, __gthread_t __t2)
+__gthread_equal (__gthread_t __gt1, __gthread_t __gt2)
 {
-  return (__t1 == __t2) ? OK : ERROR;
+  return (__gt1 == __gt2) ? OK : ERROR;
 }
 
 int
@@ -357,24 +357,24 @@ __gthread_yield (void)
 }
 
 int
-__gthread_join (__gthread_t __threadid, void **__value_ptr)
+__gthread_join (__gthread_t gt, void **__value_ptr)
 {
-  if (!__threadid)
+  if (!gt)
     return ERROR;
 
   /* A thread cannot join itself.  */
-  if (__threadid->task_id == taskIdSelf ())
+  if (gt->task_id == taskIdSelf ())
     return ERROR;
 
   /* Waiting for the task to set the return value.  */
-  __gthread_mutex_lock (&__threadid->return_value_available);
-  __gthread_mutex_unlock (&__threadid->return_value_available);
+  __gthread_mutex_lock (&gt->return_value_available);
+  __gthread_mutex_unlock (&gt->return_value_available);
 
   if (__value_ptr)
-    *__value_ptr = __threadid->return_value;
+    *__value_ptr = gt->return_value;
 
-  /* The task will be safely be deleted.  */
-  __gthread_mutex_unlock (&(__threadid->delete_ok));
+  /* The task will be safely deleted.  */
+  __gthread_mutex_unlock (&gt->delete_ok);
 
   /* No need to wait further for the complete task termination
    with taskWait at this point, after synchronizing on the return
@@ -386,16 +386,16 @@ __gthread_join (__gthread_t __threadid, void **__value_ptr)
 }
 
 int
-__gthread_detach (__gthread_t __threadid)
+__gthread_detach (__gthread_t gt)
 {
-  if (!__threadid)
+  if (!gt)
     return ERROR;
 
-  if (taskIdVerify (__threadid->task_id) != OK)
+  if (taskIdVerify (gt->task_id) != OK)
     return ERROR;
 
   /* The task will be safely be deleted.  */
-  __gthread_mutex_unlock (&(__threadid->delete_ok));
+  __gthread_mutex_unlock (&gt->delete_ok);
 
   return OK;
 }

@@ -354,13 +354,13 @@ extern int __gthread_cond_timedwait (__gthread_cond_t *cond,
 
 /* gthreads declarations.  */
 
-extern int __gthread_equal (__gthread_t t1, __gthread_t t2);
+extern int __gthread_equal (__gthread_t __gt1, __gthread_t __gt2);
 extern int __gthread_yield (void);
-extern int __gthread_create (__gthread_t *__threadid,
+extern int __gthread_create (__gthread_t *__gtp,
 			     void *(*__func) (void*),
 			     void *__args);
-extern int __gthread_join (__gthread_t thread, void **value_ptr);
-extern int __gthread_detach (__gthread_t thread);
+extern int __gthread_join (__gthread_t __gt, void **value_ptr);
+extern int __gthread_detach (__gthread_t __gt);
 
 extern __gthread_t __gthread_self (void);
 
