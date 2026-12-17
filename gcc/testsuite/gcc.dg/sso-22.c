@@ -1,7 +1,8 @@
 /* PR debug/128920 */
 
 /* { dg-do run } */
-/* { dg-options "-std=c23" }
+/* { dg-options "-std=c23" } */
+/* { dg-add-options float16 } */
 /* { dg-require-effective-target float16 } */
 
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
