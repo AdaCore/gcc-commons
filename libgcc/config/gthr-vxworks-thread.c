@@ -356,14 +356,35 @@ __gthread_yield (void)
   return taskDelay (0);
 }
 
+/* Make TO's priority no lower than FROM's.  */
+static int
+__gthr_inherit_prio (TASK_ID from, TASK_ID to)
+{
+  int from_prio, to_prio;
+
+  __RETURN_ERRNO_IF_NOT_OK (taskPriorityGet (from, &from_prio));
+  __RETURN_ERRNO_IF_NOT_OK (taskPriorityGet (to, &to_prio));
+
+  /* A lower priority number means higher priority.  */
+  if (from_prio < to_prio)
+    __RETURN_ERRNO_IF_NOT_OK (taskPrioritySet (to, from_prio));
+
+  return 0;
+}
+
 int
 __gthread_join (__gthread_t gt, void **__value_ptr)
 {
+  TASK_ID task_id, self_id;
+
   if (!gt)
     return ERROR;
 
+  task_id = gt->task_id;
+  self_id = taskIdSelf ();
+
   /* A thread cannot join itself.  */
-  if (gt->task_id == taskIdSelf ())
+  if (task_id == self_id)
     return ERROR;
 
   /* Waiting for the task to set the return value.  */
@@ -373,14 +394,24 @@ __gthread_join (__gthread_t gt, void **__value_ptr)
   if (__value_ptr)
     *__value_ptr = gt->return_value;
 
+  /* Avoid priority inversion.  taskWait would have done that implicitly.
+     Giving the terminating task a higher priority will allow it to finish
+     cleaning up after itself without being preempted by us.  */
+  __gthr_inherit_prio (self_id, task_id);
+
   /* The task will be safely deleted.  */
   __gthread_mutex_unlock (&gt->delete_ok);
+
+  gt = NULL;
 
   /* No need to wait further for the complete task termination
    with taskWait at this point, after synchronizing on the return
    value and letting the task proceed to termination.  The task
    may already be gone in SMP configurations, and taskWait is not
    available in old versions of VxWorks.  */
+
+  /* Give the thread a chance to clean up and hope it succeeds.  */
+  __gthread_yield ();
 
   return OK;
 }
